@@ -27,7 +27,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="radar">
-        <NativeTabs.Trigger.Label>Radar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Weather</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="cloud.bolt.rain" />
       </NativeTabs.Trigger>
 

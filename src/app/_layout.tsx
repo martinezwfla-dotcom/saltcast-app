@@ -10,6 +10,9 @@ import { SafetyNotice } from '@/components/safety-notice';
 import { Colors } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
 import { refreshAlerts, setBackgroundAlerts } from '@/lib/alerts';
+import { findNearMe } from '@/lib/near-me';
+import { nearestSpot, syncChangeAlerts } from '@/lib/push';
+import { getSpot } from '@/data/spots';
 import { SettingsProvider, useSettings } from '@/state/settings';
 
 SplashScreen.preventAutoHideAsync();
@@ -53,21 +56,93 @@ function AlertsSync() {
     };
   }, [loaded, alerts, favorites, customSpots]);
 
-  return Platform.OS === 'web' ? null : <AlertTaps />;
+  return Platform.OS === 'web' ? null : (
+    <>
+      <ChangeAlertsSync />
+      <AlertTaps />
+      <FollowMe />
+    </>
+  );
+}
+
+/** Keeps the server's list of watched spots in step with the favorites. */
+function ChangeAlertsSync() {
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots } = useSettings();
+  const key = changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode : 'off';
+
+  useEffect(() => {
+    if (!loaded || Platform.OS === 'web') return;
+    const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
+    const run = () => syncChangeAlerts(changeAlerts, spots, changeAlertMode).catch(() => false);
+    // Wait a moment so several quick star taps send one update.
+    const timer = setTimeout(run, 2000);
+    // Opening the app refreshes the list, so the server keeps a current token.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && changeAlerts) run();
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, key]);
+
+  return null;
+}
+
+let lastAlertTap = 0;
+
+/**
+ * Follow me: after Near me was used, opening the app (or coming back to it) moves to where the phone is now,
+ * so an old place from another trip doesn't stick. Only when location is already allowed; it never asks.
+ */
+function FollowMe() {
+  const { loaded, followMe, setSpot, addCustomSpot } = useSettings();
+
+  useEffect(() => {
+    if (!loaded || !followMe || Platform.OS === 'web') return;
+    let busy = false;
+    const run = async () => {
+      // A tapped alert just opened its spot: leave it there.
+      if (busy || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      busy = true;
+      const r = await findNearMe({ ask: false });
+      busy = false;
+      if (!r.ok || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      if (r.custom) addCustomSpot(r.spot);
+      else setSpot(r.spot.id);
+    };
+    run();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => sub.remove();
+    // Runs when follow-me turns on and on each return to the app, not on every spot change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, followMe]);
+
+  return null;
 }
 
 /** Opens the spot and activity of a Go alert the user tapped. Not available on web. */
 function AlertTaps() {
-  const { setSpot, setActivity } = useSettings();
+  const { setSpot, setActivity, favorites } = useSettings();
   const response = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
     const data = response?.notification.request.content.data as
-      | { spotId?: string; activityId?: ActivityId }
+      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number }
       | undefined;
-    if (!data?.spotId) return;
-    setSpot(data.spotId);
-    if (data.activityId) setActivity(data.activityId);
+    // Weather change alerts from the server carry a position; open the favorite there.
+    const near =
+      !data?.spotId && typeof data?.lat === 'number' && typeof data?.lon === 'number'
+        ? nearestSpot(favorites.map(getSpot), data.lat, data.lon)
+        : undefined;
+    const spotId = data?.spotId ?? near?.id;
+    if (!spotId) return;
+    lastAlertTap = Date.now();
+    setSpot(spotId);
+    if (data?.activityId) setActivity(data.activityId);
     router.navigate('/');
     // Only react to a new tap, not to settings changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
