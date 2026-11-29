@@ -54,7 +54,7 @@ const ramp = (v: number | null | undefined, a: number, b: number, max: number) =
 const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
 
 /**
- * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 5 kt, seas from half a foot,
+ * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 4 kt, seas from 0.3 ft,
  * short steep wind chop, gusts well above the wind and some rain chance each cost points. The biggest counts in
  * full and the rest at half, capped at 29, so the score drops to the 70s on a bumpy Favorable day but never
  * changes the rating. 100 means truly calm.
@@ -62,11 +62,11 @@ const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
 function comfort(hour: HourForecast) {
   const w = hour.wind, h = hour.waveHeight, g = hour.gusts, wp = hour.wavePeriod;
   const pens: { v: number; reason: string }[] = [
-    { v: w != null && w <= 14.5 ? ramp(w, 5, 14.5, 22) : 0, reason: `Wind ${Math.round(w ?? 0)} kt` },
+    { v: w != null && w <= 14.5 ? ramp(w, 4, 14.5, 22) : 0, reason: `Wind ${Math.round(w ?? 0)} kt` },
     { v: g != null && g <= 20.5 ? ramp(g, 16.5, 20.5, 25) : 0, reason: `Gusts to ${Math.round(g ?? 0)} kt` },
-    { v: h != null && h <= 1.5 ? ramp(h, 0.5, 1.5, 18) : 0, reason: `Seas ${(h ?? 0).toFixed(1)} ft` },
+    { v: h != null && h <= 1.5 ? ramp(h, 0.3, 1.5, 22) : 0, reason: `Seas ${(h ?? 0).toFixed(1)} ft` },
     {
-      v: h != null && wp != null && wp < 6 ? ramp(-wp, -6, -3, 12) * ramp(h, 0.5, 1.2, 1) : 0,
+      v: h != null && wp != null && wp < 7 ? ramp(-wp, -7, -3, 14) * ramp(h, 0.3, 1, 1) : 0,
       reason: `Short, choppy waves ${Math.round(wp ?? 0)} s apart`,
     },
     {
