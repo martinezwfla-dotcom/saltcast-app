@@ -10,9 +10,9 @@ import { useSettings } from '@/state/settings';
 
 const C = Colors.dark;
 
-/** Picks the Saltcast spot closest to the phone, or makes a "Near you" place farther away. */
+/** Picks the Saltcast spot at the phone, or makes a place named after the nearest town. Turns on follow-me. */
 export function NearMeButton({ onDone }: { onDone?: () => void }) {
-  const { setSpot, addCustomSpot } = useSettings();
+  const { setSpot, addCustomSpot, setFollowMe } = useSettings();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -31,6 +31,7 @@ export function NearMeButton({ onDone }: { onDone?: () => void }) {
     }
     if (r.custom) addCustomSpot(r.spot);
     else setSpot(r.spot.id);
+    setFollowMe(true);
     if (onDone) onDone();
     else router.navigate('/');
   }

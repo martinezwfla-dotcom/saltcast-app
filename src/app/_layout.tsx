@@ -10,6 +10,7 @@ import { SafetyNotice } from '@/components/safety-notice';
 import { Colors } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
 import { refreshAlerts, setBackgroundAlerts } from '@/lib/alerts';
+import { findNearMe } from '@/lib/near-me';
 import { nearestSpot, syncChangeAlerts } from '@/lib/push';
 import { getSpot } from '@/data/spots';
 import { SettingsProvider, useSettings } from '@/state/settings';
@@ -59,6 +60,7 @@ function AlertsSync() {
     <>
       <ChangeAlertsSync />
       <AlertTaps />
+      <FollowMe />
     </>
   );
 }
@@ -88,6 +90,40 @@ function ChangeAlertsSync() {
   return null;
 }
 
+let lastAlertTap = 0;
+
+/**
+ * Follow me: after Near me was used, opening the app (or coming back to it) moves to where the phone is now,
+ * so an old place from another trip doesn't stick. Only when location is already allowed; it never asks.
+ */
+function FollowMe() {
+  const { loaded, followMe, setSpot, addCustomSpot } = useSettings();
+
+  useEffect(() => {
+    if (!loaded || !followMe || Platform.OS === 'web') return;
+    let busy = false;
+    const run = async () => {
+      // A tapped alert just opened its spot: leave it there.
+      if (busy || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      busy = true;
+      const r = await findNearMe({ ask: false });
+      busy = false;
+      if (!r.ok || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      if (r.custom) addCustomSpot(r.spot);
+      else setSpot(r.spot.id);
+    };
+    run();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => sub.remove();
+    // Runs when follow-me turns on and on each return to the app, not on every spot change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, followMe]);
+
+  return null;
+}
+
 /** Opens the spot and activity of a Go alert the user tapped. Not available on web. */
 function AlertTaps() {
   const { setSpot, setActivity, favorites } = useSettings();
@@ -104,6 +140,7 @@ function AlertTaps() {
         : undefined;
     const spotId = data?.spotId ?? near?.id;
     if (!spotId) return;
+    lastAlertTap = Date.now();
     setSpot(spotId);
     if (data?.activityId) setActivity(data.activityId);
     router.navigate('/');

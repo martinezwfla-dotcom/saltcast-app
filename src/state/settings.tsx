@@ -29,6 +29,8 @@ type Settings = {
   water: Water;
   /** Water picked for each searched place (they keep their own; the 20 spots share `water`). */
   placeWater: Record<string, Water>;
+  /** After Near me: open on where the phone is now. Picking a spot from the list or search turns it off. */
+  followMe: boolean;
 };
 
 type SettingsContextValue = Settings & {
@@ -48,6 +50,7 @@ type SettingsContextValue = Settings & {
   showSpot: (id?: string) => void;
   setUnits: (units: Units) => void;
   setWater: (water: Water) => void;
+  setFollowMe: (on: boolean) => void;
 };
 
 const StorageKey = SettingsStorageKey;
@@ -65,6 +68,7 @@ const Defaults: Settings = {
   units: 'imperial',
   water: 'near',
   placeWater: {},
+  followMe: false,
 };
 
 // A searched town that isn't a beach (Placida, Matlacha, Cortez...) sits on a bay or sound, so it starts on
@@ -108,6 +112,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           if (!['inshore', 'near', 'off'].includes(saved.water)) saved.water = 'near';
           if (!saved.placeWater || typeof saved.placeWater !== 'object') saved.placeWater = {};
           if (!['all', 'fav', 'severe'].includes(saved.changeAlertMode)) saved.changeAlertMode = 'all';
+          // Earlier versions had no follow switch: someone whose spot is a Near me place was using their location.
+          if (typeof saved.followMe !== 'boolean') saved.followMe = /^(place-0|near-)/.test(saved.spotId);
           // People updating from an earlier version have already set the app up.
           if (typeof parsed.onboarded !== 'boolean') saved.onboarded = true;
           setSettings(saved);
@@ -165,6 +171,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         }),
       showSpot: (id) => setSettings((s) => ({ ...s, hidden: id ? s.hidden.filter((h) => h !== id) : [] })),
       setUnits: (units) => setSettings((s) => ({ ...s, units })),
+      setFollowMe: (followMe) => setSettings((s) => (s.followMe === followMe ? s : { ...s, followMe })),
       setWater: (water) =>
         setSettings((s) =>
           s.customSpots.some((c) => c.id === s.spotId) ? { ...s, placeWater: { ...s.placeWater, [s.spotId]: water } } : { ...s, water },
