@@ -48,25 +48,12 @@ setTimeout(function(){var p=document.getElementById("radar");if(!p||p.hidden){va
   return page(css, body);
 }
 
-const RegionName: Record<Spot['region'], string> = {
-  Atlantic: 'Atlantic Coast',
-  Gulf: 'Gulf Coast',
-  Panhandle: 'Panhandle',
-  Keys: 'Florida Keys',
-};
-
-export function newsHtml(spot: Spot): string {
+export function newsHtml(): string {
   const css = `${NewsCss}
 .news{margin:0;border:0;border-radius:0;padding:12px 14px 24px;background:var(--bg)}
 .news .fine{font-size:12px}`;
-  // news.js starts on the spot's coast (it reads the spot's region the way a town page does).
-  const pick = JSON.stringify({ id: 'app-spot', region: RegionName[spot.region], name: spot.name });
+  // News starts on All Florida (the area chips still narrow it to one coast).
   const body = `<section class="news" id="news"><div class="news-tabs" role="tablist" aria-label="Area"></div><div class="news-live"></div><div class="news-body"></div></section>
-<script>
-window.SALTCAST_SPOT="app-spot";
-window.SC_SPOTS=function(){return [${pick}];};
-window.SC_STATE=function(){return {spot:${pick}};};
-</script>
 <script src="/news.js"></script>`;
   return page(css, body);
 }

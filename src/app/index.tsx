@@ -171,6 +171,20 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
+          <Pressable
+            onPress={() => router.navigate({ pathname: '/radar', params: { show: 'news', at: String(Date.now()) } })}
+            style={({ pressed }) => [styles.newsBtn, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityHint="Opens Florida weather alerts and news">
+            <Icon name="newspaper" size={22} />
+            <View style={{ flex: 1 }}>
+              <ThemedText type="smallBold">Florida Weather News</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                NWS alerts, headlines and live NOAA satellite
+              </ThemedText>
+            </View>
+            <Icon name="chevron.right" size={14} color={Colors.dark.textSecondary} />
+          </Pressable>
           <LocalCard spot={spot} activityId={activityId} />
           <ConditionsGrid hour={hour} spot={spot} units={units} />
           <BuoyCard spot={spot} water={water} units={units} />
@@ -279,6 +293,18 @@ const styles = StyleSheet.create({
   verdictCard: { alignItems: 'flex-start', gap: Spacing.two },
   nextBest: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   updated: { textAlign: 'center' },
+  newsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: Colors.dark.accent,
+    backgroundColor: Colors.dark.backgroundElement,
+  },
   share: {
     flexDirection: 'row',
     alignItems: 'center',

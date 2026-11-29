@@ -63,12 +63,12 @@ export default function RadarScreen() {
           </ThemedText>
         ) : (
           <WebView
-            key={mode === 'tropics' ? 'tropics' : `${mode}:${spot.id}`}
+            key={mode === 'tropics' ? 'tropics' : mode === 'news' ? 'news' : `${mode}:${spot.id}`}
             source={
               mode === 'radar'
                 ? { html: radarHtml(spot), baseUrl: SiteBase }
                 : mode === 'news'
-                  ? { html: newsHtml(spot), baseUrl: SiteBase }
+                  ? { html: newsHtml(), baseUrl: SiteBase }
                   : { uri: TropicsUrl }
             }
             injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
@@ -99,7 +99,7 @@ type Mode = 'radar' | 'news' | 'tropics';
 
 const Modes: Record<Mode, { label: string; title: string; sub: (name: string) => string }> = {
   radar: { label: 'Radar', title: 'Radar', sub: (n) => `Rain, lightning and storm warnings near ${n}` },
-  news: { label: 'Weather news', title: 'Florida Weather News', sub: () => 'NWS alerts and Florida weather headlines' },
+  news: { label: 'Weather news', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
   tropics: { label: 'Hurricanes', title: 'Hurricanes', sub: () => 'Storms, the forecast cone and when they reach Florida' },
 };
 
