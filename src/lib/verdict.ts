@@ -54,29 +54,29 @@ const ramp = (v: number | null | undefined, a: number, b: number, max: number) =
 const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
 
 /**
- * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 4 kt, seas from 0.3 ft,
+ * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 2 kt, seas from 0.2 ft,
  * short steep wind chop, gusts well above the wind and some rain chance each cost points. The biggest counts in
- * full and the rest at half, capped at 29, so the score drops to the 70s on a bumpy Favorable day but never
- * changes the rating. 100 means truly calm.
+ * full and the rest at 60%, capped at 29, so the score drops to the 70s on a bumpy Favorable day but never
+ * changes the rating. 100 is rare on purpose: near-glassy water only.
  */
 function comfort(hour: HourForecast) {
   const w = hour.wind, h = hour.waveHeight, g = hour.gusts, wp = hour.wavePeriod;
   const pens: { v: number; reason: string }[] = [
-    { v: w != null && w <= 14.5 ? ramp(w, 4, 14.5, 22) : 0, reason: `Wind ${Math.round(w ?? 0)} kt` },
+    { v: w != null && w <= 14.5 ? ramp(w, 2, 14.5, 22) : 0, reason: `Wind ${Math.round(w ?? 0)} kt` },
     { v: g != null && g <= 20.5 ? ramp(g, 16.5, 20.5, 25) : 0, reason: `Gusts to ${Math.round(g ?? 0)} kt` },
-    { v: h != null && h <= 1.5 ? ramp(h, 0.3, 1.5, 22) : 0, reason: `Seas ${(h ?? 0).toFixed(1)} ft` },
+    { v: h != null && h <= 1.5 ? ramp(h, 0.2, 1.5, 22) : 0, reason: `Seas ${(h ?? 0).toFixed(1)} ft` },
     {
-      v: h != null && wp != null && wp < 7 ? ramp(-wp, -7, -3, 14) * ramp(h, 0.3, 1, 1) : 0,
+      v: h != null && wp != null && wp < 8 ? ramp(-wp, -8, -3, 14) * ramp(h, 0.2, 1, 1) : 0,
       reason: `Short, choppy waves ${Math.round(wp ?? 0)} s apart`,
     },
     {
-      v: !hour.sheltered && g != null && w != null && g <= 20.5 ? ramp(g - w, 5, 10, 8) : 0,
+      v: !hour.sheltered && g != null && w != null && g <= 20.5 ? ramp(g - w, 3, 10, 8) : 0,
       reason: `Gusty, ${Math.round((g ?? 0) - (w ?? 0))} kt above the wind`,
     },
     { v: ramp(hour.precipChance, 50, 90, 20), reason: `${hour.precipChance}% chance of rain` },
   ].filter((p) => p.v > 0.5).sort((x, y) => y.v - x.v);
   const total = pens.reduce((s, p) => s + p.v, 0);
-  const pen = pens.length ? Math.min(29, pens[0].v + (total - pens[0].v) * 0.5) : 0;
+  const pen = pens.length ? Math.min(29, pens[0].v + (total - pens[0].v) * 0.6) : 0;
   return { score: Math.round(100 - pen), reasons: pens.filter((p) => p.v >= 6).map((p) => p.reason) };
 }
 
