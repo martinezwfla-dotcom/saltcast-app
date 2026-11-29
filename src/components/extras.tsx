@@ -373,7 +373,7 @@ export function SafetyAlerts({
       ) : tropical ? (
         <Pressable onPress={onTracker} accessibilityRole="link">
           <ThemedText type="smallBold" themeColor="accent">
-            Open the hurricane tracker
+            Open the tropics tracker
           </ThemedText>
         </Pressable>
       ) : null}

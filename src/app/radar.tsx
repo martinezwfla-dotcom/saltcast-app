@@ -118,7 +118,7 @@ const Modes: Record<Mode, { label: string; title: string; sub: (name: string) =>
   radar: { label: 'Radar', title: 'Radar', sub: (n) => `Rain, lightning and storm warnings near ${n}` },
   wind: { label: 'Wind', title: 'Live Wind', sub: () => 'Measured wind across Florida. Tap a spot to open it' },
   news: { label: 'News', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
-  tropics: { label: 'Hurricanes', title: 'Hurricanes', sub: () => 'Storms, the forecast cone and when they reach Florida' },
+  tropics: { label: 'Tropics', title: 'Tropics', sub: () => 'Tropical storms, hurricanes, the forecast cone and when they reach Florida' },
 };
 
 /** The website's hurricane tracker: NHC storms and cone, Florida timing, NWS alerts, outlooks and satellite. */
