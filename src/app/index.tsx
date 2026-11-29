@@ -3,14 +3,13 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 
-import { CatchOfTheWeek } from '@/components/catch';
 import { LightningBanner } from '@/components/lightning-banner';
 import { ForecastCharts } from '@/components/charts';
 import { Welcome } from '@/components/welcome';
 
 import { ConditionsGrid, DailyForecast, HourlyStrip, TideCard } from '@/components/conditions';
 import { TrendText } from '@/components/trend-text';
-import { BuoyCard, LocalCard, SafetyAlerts, WaterPicker } from '@/components/extras';
+import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
 import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, VerdictPill, WebsiteButton } from '@/components/ui';
@@ -171,21 +170,6 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
-          <Pressable
-            onPress={() => router.navigate({ pathname: '/radar', params: { show: 'news', at: String(Date.now()) } })}
-            style={({ pressed }) => [styles.newsBtn, pressed && { opacity: 0.7 }]}
-            accessibilityRole="button"
-            accessibilityHint="Opens Florida weather alerts and news">
-            <Icon name="newspaper" size={22} />
-            <View style={{ flex: 1 }}>
-              <ThemedText type="smallBold">Florida Weather News</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                NWS alerts, headlines and live NOAA satellite
-              </ThemedText>
-            </View>
-            <Icon name="chevron.right" size={14} color={Colors.dark.textSecondary} />
-          </Pressable>
-          <LocalCard spot={spot} activityId={activityId} />
           <ConditionsGrid hour={hour} spot={spot} units={units} />
           <BuoyCard spot={spot} water={water} units={units} />
           <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
@@ -236,8 +220,6 @@ export default function TodayScreen() {
           </ThemedText>
         </>
       ) : null}
-
-      <CatchOfTheWeek activityId={activityId} />
 
       <WebsiteButton />
       <Disclaimer />
@@ -293,18 +275,6 @@ const styles = StyleSheet.create({
   verdictCard: { alignItems: 'flex-start', gap: Spacing.two },
   nextBest: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   updated: { textAlign: 'center' },
-  newsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.dark.accent,
-    backgroundColor: Colors.dark.backgroundElement,
-  },
   share: {
     flexDirection: 'row',
     alignItems: 'center',
