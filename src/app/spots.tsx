@@ -17,7 +17,7 @@ import { useSettings } from '@/state/settings';
 const C = Colors.dark;
 
 function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
-  const { spotId, favorites, setSpot, toggleFavorite, hideSpot } = useSettings();
+  const { spotId, favorites, setSpot, toggleFavorite, hideSpot, setFollowMe } = useSettings();
   const selected = spot.id === spotId;
   const favorite = favorites.includes(spot.id);
 
@@ -29,6 +29,7 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
         accessibilityState={{ selected }}
         onPress={() => {
           setSpot(spot.id);
+          setFollowMe(false);
           router.navigate('/');
         }}>
         <View style={{ flex: 1 }}>
@@ -63,7 +64,7 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
 }
 
 function PlaceSearch() {
-  const { addCustomSpot } = useSettings();
+  const { addCustomSpot, setFollowMe } = useSettings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +89,7 @@ function PlaceSearch() {
 
   function pick(place: Place) {
     addCustomSpot(makeCustomSpot(place));
+    setFollowMe(false);
     setQuery('');
     setResults(null);
     router.navigate('/');
