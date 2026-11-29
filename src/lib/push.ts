@@ -17,7 +17,7 @@ const Endpoint = 'https://saltcastflorida.com/api/subscribe';
 export type ChangeAlertMode = 'all' | 'fav' | 'severe';
 
 export const ChangeAlertModes: { value: ChangeAlertMode; label: string; desc: string }[] = [
-  { value: 'all', label: 'Every change', desc: 'Improving, changing or severe weather.' },
+  { value: 'all', label: 'Every change', desc: 'Rain coming, improving, changing or severe weather.' },
   { value: 'fav', label: 'Only Favorable', desc: 'When it turns Favorable, plus NWS warnings.' },
   { value: 'severe', label: 'Warnings only', desc: 'NWS marine and severe weather warnings.' },
 ];
