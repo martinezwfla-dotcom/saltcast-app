@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -23,11 +24,14 @@ function Stat({
   label,
   value,
   detail,
+  action,
 }: {
   icon: React.ComponentProps<typeof Icon>['name'];
   label: string;
   value: string;
   detail?: string;
+  /** A small link under the tile, like "Wind map". */
+  action?: { label: string; onPress: () => void };
 }) {
   return (
     <Card style={styles.stat}>
@@ -42,6 +46,13 @@ function Stat({
         <ThemedText type="small" themeColor="textSecondary">
           {detail}
         </ThemedText>
+      ) : null}
+      {action ? (
+        <Pressable onPress={action.onPress} hitSlop={8} accessibilityRole="button" style={styles.statAction}>
+          <ThemedText type="smallBold" style={{ color: C.accent }}>
+            {action.label} ›
+          </ThemedText>
+        </Pressable>
       ) : null}
     </Card>
   );
@@ -70,6 +81,10 @@ export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot
         label="Wind"
         value={`${windSpeed(hour.wind, units)} ${compass(hour.windDir)}`}
         detail={`Gusts ${windSpeed(hour.gusts, units)}${relation ? `, ${relation}` : ''}`}
+        action={{
+          label: 'Wind map',
+          onPress: () => router.navigate({ pathname: '/radar', params: { show: 'wind', at: String(Date.now()) } }),
+        }}
       />
       <Stat
         icon="water.waves"
@@ -369,6 +384,7 @@ export function DailyForecast({
 const HourCell = 80;
 
 const styles = StyleSheet.create({
+  statAction: { marginTop: 6, alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stat: { flexGrow: 1, flexBasis: '45%', gap: Spacing.one },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },

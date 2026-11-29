@@ -57,3 +57,30 @@ export function newsHtml(): string {
 <script src="/news.js"></script>`;
   return page(css, body);
 }
+
+/** One dot on the wind map: our spots plus the person's searched/saved places. */
+export type WindSpot = { id: string; name: string; lat: number; lon: number; fav: boolean; sel: boolean };
+
+/**
+ * The website's live wind map (wind.js): measured wind arrows at NOAA buoys, coastal stations and airports,
+ * moving wind-flow streaks, and the person's spots. Tapping a spot posts {goto: id} back to the app.
+ */
+export function windHtml(spot: Spot, spots: WindSpot[]): string {
+  const css = `${RadarCss}
+#detail{padding:8px 12px 12px}.d-head{display:none}
+.rdr{margin:0;padding:10px;border-radius:12px;box-shadow:none}
+.rdr-x{display:none}
+.wnd .rdr-map{height:calc(100vh - 300px)!important;min-height:300px}`;
+  const list = JSON.stringify(spots).replace(/</g, '\\u003c');
+  const body = `<div id="detail"><div class="d-head"></div></div><button type="button" data-wind hidden></button>
+<script>
+var S=${spotJson(spot)},B=${list};
+window.SC_STATE=function(){return {spot:S,water:"near"};};
+window.SC_BOARD=function(){return B.map(function(b){return {id:b.id,name:b.name,lat:b.lat,lon:b.lon,fav:b.fav,sel:b.sel,st:"na"};});};
+window.SC_GOTO=function(id){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({goto:id}));};
+try{localStorage.setItem("fwf-wind","1");}catch(e){}
+setTimeout(function(){var p=document.getElementById("windmap");if(!p||p.hidden){var b=document.querySelector("[data-wind]");if(b)b.click();}},1200);
+</script>
+<script src="/wind.js"></script>`;
+  return page(css, body);
+}

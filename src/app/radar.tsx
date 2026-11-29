@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +7,12 @@ import { WebView } from 'react-native-webview';
 
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, Spacing } from '@/constants/theme';
-import { getSpot } from '@/data/spots';
-import { newsHtml, radarHtml, SiteBase } from '@/lib/radar-html';
+import { getSpot, Spots } from '@/data/spots';
+import { newsHtml, radarHtml, SiteBase, windHtml, type WindSpot } from '@/lib/radar-html';
 import { useSettings } from '@/state/settings';
 
 export default function RadarScreen() {
-  const { spotId } = useSettings();
+  const { spotId, favorites, customSpots, hidden, setSpot } = useSettings();
   const spot = getSpot(spotId);
   const [mode, setMode] = useState<Mode>('radar');
   const [loading, setLoading] = useState(true);
@@ -21,7 +21,7 @@ export default function RadarScreen() {
   const { show, at } = useLocalSearchParams<{ show?: string; at?: string }>();
   const [opened, setOpened] = useState<string>();
   // The lightning banner opens it straight to the radar.
-  if ((show === 'tropics' || show === 'radar' || show === 'news') && at !== opened) {
+  if ((show === 'tropics' || show === 'radar' || show === 'news' || show === 'wind') && at !== opened) {
     setOpened(at);
     if (mode !== show) {
       setMode(show);
@@ -36,13 +36,18 @@ export default function RadarScreen() {
     setFailed(false);
   };
 
+  // Wind map dots: our spots (minus ones removed from the list) plus searched/saved places.
+  const windSpots: WindSpot[] = [...Spots.filter((s) => !hidden.includes(s.id)), ...customSpots.filter((c) => !Spots.some((s) => s.id === c.id))].map(
+    (s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon, fav: favorites.includes(s.id), sel: s.id === spot.id }),
+  );
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
         <ThemedText style={styles.title}>{Modes[mode].title}</ThemedText>
         <ThemedText themeColor="textSecondary">{Modes[mode].sub(spot.name)}</ThemedText>
         <View style={styles.segment}>
-          {(['radar', 'news', 'tropics'] as const).map((m) => (
+          {(['radar', 'wind', 'news', 'tropics'] as const).map((m) => (
             <Pressable
               key={m}
               onPress={() => pick(m)}
@@ -67,9 +72,11 @@ export default function RadarScreen() {
             source={
               mode === 'radar'
                 ? { html: radarHtml(spot), baseUrl: SiteBase }
-                : mode === 'news'
-                  ? { html: newsHtml(), baseUrl: SiteBase }
-                  : { uri: TropicsUrl }
+                : mode === 'wind'
+                  ? { html: windHtml(spot, windSpots), baseUrl: SiteBase }
+                  : mode === 'news'
+                    ? { html: newsHtml(), baseUrl: SiteBase }
+                    : { uri: TropicsUrl }
             }
             injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
             onShouldStartLoadWithRequest={(req) => {
@@ -78,6 +85,16 @@ export default function RadarScreen() {
               if (mode === 'tropics' ? req.url.startsWith(TropicsUrl) : req.url === SiteBase || req.url.startsWith(SiteBase + '#')) return true;
               WebBrowser.openBrowserAsync(req.url);
               return false;
+            }}
+            onMessage={(e) => {
+              // A spot tapped on the wind map: make it the current spot and show its forecast on Today.
+              try {
+                const m = JSON.parse(e.nativeEvent.data) as { goto?: string };
+                if (m.goto) {
+                  setSpot(m.goto);
+                  router.navigate('/');
+                }
+              } catch {}
             }}
             onOpenWindow={(e) => {
               WebBrowser.openBrowserAsync(e.nativeEvent.targetUrl);
@@ -95,11 +112,12 @@ export default function RadarScreen() {
   );
 }
 
-type Mode = 'radar' | 'news' | 'tropics';
+type Mode = 'radar' | 'wind' | 'news' | 'tropics';
 
 const Modes: Record<Mode, { label: string; title: string; sub: (name: string) => string }> = {
   radar: { label: 'Radar', title: 'Radar', sub: (n) => `Rain, lightning and storm warnings near ${n}` },
-  news: { label: 'Weather news', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
+  wind: { label: 'Wind', title: 'Live Wind', sub: () => 'Measured wind across Florida. Tap a spot to open it' },
+  news: { label: 'News', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
   tropics: { label: 'Hurricanes', title: 'Hurricanes', sub: () => 'Storms, the forecast cone and when they reach Florida' },
 };
 
