@@ -37,15 +37,16 @@ export type Here = { name: string; lat: number; lon: number };
 /**
  * Tells the server which spots to watch. An empty list (`enabled` false and no `here`) stops the alerts.
  * `here` adds alerts where you are: rain coming, lightning and warnings at the phone's location.
+ * `act` picks the wording when a spot turns Favorable ("Lines in!", "Get the dive gear ready.").
  */
-export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null) {
+export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null, act?: string) {
   const token = await pushToken();
   if (!token) return false;
   const list: { name: string; lat: number; lon: number; mode?: ChangeAlertMode; here?: boolean }[] = enabled
     ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, mode }))
     : [];
   if (here) list.push({ ...here, here: true });
-  const body = { kind: 'expo', token, spots: list };
+  const body = { kind: 'expo', token, spots: list, act };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

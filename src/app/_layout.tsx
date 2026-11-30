@@ -71,9 +71,9 @@ function AlertsSync() {
  * (the phone's location, sent each time the app opens, when notifications and location are allowed).
  */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts } = useSettings();
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId } = useSettings();
   const key =
-    (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode : 'off') +
+    (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '');
 
   useEffect(() => {
@@ -81,7 +81,7 @@ function ChangeAlertsSync() {
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
