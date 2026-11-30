@@ -10,6 +10,7 @@ import { SafetyNotice } from '@/components/safety-notice';
 import { Colors } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
 import { refreshAlerts, setBackgroundAlerts } from '@/lib/alerts';
+import { findHere } from '@/lib/here';
 import { findNearMe } from '@/lib/near-me';
 import { nearestSpot, syncChangeAlerts } from '@/lib/push';
 import { getSpot } from '@/data/spots';
@@ -65,20 +66,28 @@ function AlertsSync() {
   );
 }
 
-/** Keeps the server's list of watched spots in step with the favorites. */
+/**
+ * Keeps the server's list of watched spots in step with the favorites, plus alerts where you are
+ * (the phone's location, sent each time the app opens, when notifications and location are allowed).
+ */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots } = useSettings();
-  const key = changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode : 'off';
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts } = useSettings();
+  const key =
+    (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode : 'off') +
+    (localAlerts ? '#here' : '');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
-    const run = () => syncChangeAlerts(changeAlerts, spots, changeAlertMode).catch(() => false);
+    const run = async () => {
+      const here = localAlerts ? await findHere() : null;
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here).catch(() => false);
+    };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
     // Opening the app refreshes the list, so the server keeps a current token.
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && changeAlerts) run();
+      if (state === 'active' && (changeAlerts || localAlerts)) run();
     });
     return () => {
       clearTimeout(timer);
@@ -126,13 +135,24 @@ function FollowMe() {
 
 /** Opens the spot and activity of a Go alert the user tapped. Not available on web. */
 function AlertTaps() {
-  const { setSpot, setActivity, favorites } = useSettings();
+  const { setSpot, setActivity, favorites, addCustomSpot } = useSettings();
   const response = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
     const data = response?.notification.request.content.data as
-      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number }
+      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number; here?: boolean }
       | undefined;
+    // An alert where you are: open the forecast where the phone is now.
+    if (data?.here && !data.spotId) {
+      lastAlertTap = Date.now();
+      router.navigate('/');
+      findNearMe({ ask: false }).then((r) => {
+        if (!r.ok) return;
+        if (r.custom) addCustomSpot(r.spot);
+        else setSpot(r.spot.id);
+      });
+      return;
+    }
     // Weather change alerts from the server carry a position; open the favorite there.
     const near =
       !data?.spotId && typeof data?.lat === 'number' && typeof data?.lon === 'number'

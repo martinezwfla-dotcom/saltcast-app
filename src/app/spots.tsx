@@ -1,7 +1,9 @@
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { NearMeButton } from '@/components/near-me-button';
 import { ThemedText } from '@/components/themed-text';
@@ -294,6 +296,74 @@ function ChangeAlerts() {
   );
 }
 
+/**
+ * Alerts where you are: rain coming, lightning and warnings at the phone's location, sent by the server.
+ * On by default; they start once notifications and location are allowed. The switch turns them off.
+ */
+function LocalAlerts() {
+  const { localAlerts, setLocalAlerts } = useSettings();
+  const [notif, setNotif] = useState<boolean | null>(null);
+  const [loc, setLoc] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const check = () => {
+      Notifications.getPermissionsAsync().then((p) => setNotif(p.granted)).catch(() => setNotif(false));
+      Location.getForegroundPermissionsAsync().then((p) => setLoc(p.granted)).catch(() => setLoc(false));
+    };
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => sub.remove();
+  }, []);
+
+  async function allowNotifications() {
+    setNotif(await requestAlertPermission());
+  }
+  async function allowLocation() {
+    const p = await Location.requestForegroundPermissionsAsync();
+    if (!p.granted && !p.canAskAgain) Linking.openSettings();
+    setLoc(p.granted);
+  }
+
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">Alerts where you are</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Rain coming, lightning within 10 miles and severe weather warnings wherever you are in Florida. Updates each
+            time you open the app.
+          </ThemedText>
+        </View>
+        <Switch
+          value={localAlerts}
+          onValueChange={setLocalAlerts}
+          trackColor={{ true: C.accent, false: C.backgroundElement }}
+          accessibilityLabel="Alerts where you are"
+        />
+      </View>
+      {localAlerts && notif === false ? (
+        <Pressable onPress={allowNotifications} accessibilityRole="button">
+          <ThemedText type="small" themeColor="accent">
+            Notifications are off for Saltcast. Tap to allow them.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {localAlerts && notif && loc === false ? (
+        <Pressable onPress={allowLocation} accessibilityRole="button">
+          <ThemedText type="small" themeColor="accent">
+            Location is off for Saltcast. Tap to allow it while using the app.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {localAlerts && notif && loc ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          On. Quiet from 9pm to 6am except warnings. Always check forecasts before heading out.
+        </ThemedText>
+      ) : null}
+    </Card>
+  );
+}
+
 function UnitsPicker() {
   const { units, setUnits } = useSettings();
   const options: { value: Units; label: string }[] = [
@@ -380,6 +450,7 @@ export default function SpotsScreen() {
         </>
       ) : null}
 
+      <LocalAlerts />
       <GoAlerts />
       <ChangeAlerts />
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saltcast",
     "slug": "saltcast-florida",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "saltcast",
@@ -44,7 +44,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Saltcast uses your location only to show the forecast nearest you. It is not saved or used to track you."
+          "locationWhenInUsePermission": "Saltcast uses your location to show the forecast nearest you and, if notifications are on, to send rain, lightning and storm alerts where you are. It is never used to track you."
         }
       ],
       [
