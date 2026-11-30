@@ -4,8 +4,8 @@ import type { Spot } from '@/data/spots';
 
 /**
  * National Weather Service tropical alerts at a spot, the same rule as the website (tropics/trop.js):
- * a hurricane, tropical storm, storm surge or extreme wind WARNING makes every hour it covers No Go,
- * and a WATCH caps those hours at Not ideal.
+ * a hurricane, tropical storm, storm surge or extreme wind WARNING makes every hour it covers Unfavorable,
+ * and a WATCH caps those hours at Marginal.
  */
 export type TropicalAlert = { event: string; level: 'warn' | 'watch'; until: number };
 

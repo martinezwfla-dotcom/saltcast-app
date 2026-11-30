@@ -149,7 +149,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     reasons.push(`${hour.precipChance}% chance of rain`);
   }
 
-  // NWS tropical warnings at this spot force No Go; watches cap the hour at Not ideal (same as the website).
+  // NWS tropical warnings at this spot force Unfavorable; watches cap the hour at Marginal (same as the website).
   const trop = tropicalAt(spot, hour.time);
   if (trop?.level === 'warn') {
     worst = -1;
@@ -180,4 +180,4 @@ export function verdictRank(v: Verdict) {
   return Rank[v];
 }
 
-export const VerdictLabel: Record<Verdict, string> = { go: 'Favorable', maybe: 'Not ideal', nogo: 'No Go' };
+export const VerdictLabel: Record<Verdict, string> = { go: 'Favorable', maybe: 'Marginal', nogo: 'Unfavorable' };

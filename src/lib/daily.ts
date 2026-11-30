@@ -34,7 +34,7 @@ export type DaySummary = {
   window?: { start: number; end: number; verdict: Verdict };
   /**
    * Today only: how the rating changes over the rest of the daylight, e.g. Favorable now,
-   * Not ideal by 12p, No Go by 3p. Set only when it changes. Same rule as the website.
+   * Marginal by 12p, Unfavorable by 3p. Set only when it changes. Same rule as the website.
    */
   trend?: TrendStep[];
 };

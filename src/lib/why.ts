@@ -68,7 +68,7 @@ function isFront(d: DaySummary, p?: DaySummary) {
 /**
  * Plain-English notes on why each day's rating is what it is, comparing with the day before:
  * what got worse or better (wind building or easing, a wind shift, seas, gusts, rain, storms),
- * what is holding a Not ideal or No Go day back, and a hint when the wind shift looks like a front.
+ * what is holding a Marginal or Unfavorable day back, and a hint when the wind shift looks like a front.
  * Same wording as the website's 10-day outlook.
  */
 export function explainDays(

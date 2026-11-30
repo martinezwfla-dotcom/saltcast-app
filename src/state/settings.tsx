@@ -16,7 +16,7 @@ type Settings = {
   customSpots: Spot[];
   /** Go alerts for favorite spots. */
   alerts: AlertSettings;
-  /** Server push alerts when the weather at a favorite is improving, changing or turns severe. */
+  /** Server push alerts when the weather at a favorite is improving, worsening or turns severe. */
   changeAlerts: boolean;
   /** What those alerts cover: every change, only when it turns Favorable, or warnings only. */
   changeAlertMode: ChangeAlertMode;

@@ -4,7 +4,7 @@ import type { TrendStep } from '@/lib/daily';
 import { clock } from '@/lib/format';
 import { VerdictLabel } from '@/lib/verdict';
 
-/** "Favorable now, Not ideal by 12p, No Go by 3p", each part in its rating color. */
+/** "Favorable now, Marginal by 12p, Unfavorable by 3p", each part in its rating color. */
 export function TrendText({ steps, utcOffset, afterPill }: { steps: TrendStep[]; utcOffset: number; afterPill?: boolean }) {
   const [first, ...rest] = steps;
   const when = first.now ? 'now' : `from ${clock(first.time, utcOffset)}`;

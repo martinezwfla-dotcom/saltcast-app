@@ -8,7 +8,7 @@ import type { Spot } from '@/data/spots';
 /**
  * Weather change alerts. Unlike the Favorable alerts, these come from the Saltcast server:
  * it checks each followed spot every 15 minutes and sends a push when the weather is
- * improving, changing or turns severe. The server only gets the push token and the
+ * improving, worsening or turns severe. The server only gets the push token and the
  * favorite spots' names and positions.
  */
 const Endpoint = 'https://saltcastflorida.com/api/subscribe';
@@ -17,7 +17,7 @@ const Endpoint = 'https://saltcastflorida.com/api/subscribe';
 export type ChangeAlertMode = 'all' | 'fav' | 'severe';
 
 export const ChangeAlertModes: { value: ChangeAlertMode; label: string; desc: string }[] = [
-  { value: 'all', label: 'Every change', desc: 'Rain coming, improving, changing or severe weather.' },
+  { value: 'all', label: 'Every change', desc: 'Rain coming, improving, worsening or severe weather.' },
   { value: 'fav', label: 'Only Favorable', desc: 'When it turns Favorable, plus NWS warnings.' },
   { value: 'severe', label: 'Warnings only', desc: 'NWS marine and severe weather warnings.' },
 ];

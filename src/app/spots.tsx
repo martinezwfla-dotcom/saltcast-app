@@ -245,7 +245,7 @@ function ChangeAlerts() {
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">Weather change alerts</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Rain coming, improving, changing or severe weather at your favorite spots, checked every 15 minutes.
+            Rain coming, improving, worsening or severe weather at your favorite spots, checked every 15 minutes.
           </ThemedText>
         </View>
         <Switch
