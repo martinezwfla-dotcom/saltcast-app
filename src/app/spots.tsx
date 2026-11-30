@@ -11,6 +11,7 @@ import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { Activities } from '@/data/activities';
 import { requestAlertPermission } from '@/lib/alerts';
+import { useAutoAlerts } from '@/lib/auto-alerts';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
@@ -20,6 +21,7 @@ const C = Colors.dark;
 
 function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
   const { spotId, favorites, setSpot, toggleFavorite, hideSpot, setFollowMe } = useSettings();
+  const { onStar } = useAutoAlerts();
   const selected = spot.id === spotId;
   const favorite = favorites.includes(spot.id);
 
@@ -54,7 +56,10 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
         </Pressable>
       ) : (
         <Pressable
-          onPress={() => toggleFavorite(spot.id)}
+          onPress={() => {
+            onStar(spot.id);
+            toggleFavorite(spot.id);
+          }}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={favorite ? `Remove ${spot.name} from favorites` : `Add ${spot.name} to favorites`}>
@@ -213,7 +218,7 @@ function GoAlerts() {
 }
 
 function ChangeAlerts() {
-  const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites } = useSettings();
+  const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites, setAlertsOptOut } = useSettings();
   const [denied, setDenied] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -231,6 +236,7 @@ function ChangeAlerts() {
       }
     }
     setChangeAlerts(on);
+    setAlertsOptOut(!on);
   }
 
   return (

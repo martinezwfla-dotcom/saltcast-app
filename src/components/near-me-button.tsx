@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAutoAlerts } from '@/lib/auto-alerts';
 import { findNearMe } from '@/lib/near-me';
 import { useSettings } from '@/state/settings';
 
@@ -13,6 +14,7 @@ const C = Colors.dark;
 /** Picks the Saltcast spot at the phone, or makes a place named after the nearest town. Turns on follow-me. */
 export function NearMeButton({ onDone }: { onDone?: () => void }) {
   const { setSpot, addCustomSpot, setFollowMe } = useSettings();
+  const { onNearMe } = useAutoAlerts();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -32,6 +34,7 @@ export function NearMeButton({ onDone }: { onDone?: () => void }) {
     if (r.custom) addCustomSpot(r.spot);
     else setSpot(r.spot.id);
     setFollowMe(true);
+    onNearMe();
     if (onDone) onDone();
     else router.navigate('/');
   }

@@ -26,10 +26,12 @@ import { clock, compass, height, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
+import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
+  const { onStar } = useAutoAlerts();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -72,7 +74,10 @@ export default function TodayScreen() {
             </View>
           </Pressable>
           <Pressable
-            onPress={() => toggleFavorite(spotId)}
+            onPress={() => {
+              onStar(spotId);
+              toggleFavorite(spotId);
+            }}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={favorite ? `Remove ${spot.name} from favorites` : `Add ${spot.name} to favorites`}>

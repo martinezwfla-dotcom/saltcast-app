@@ -22,6 +22,8 @@ type Settings = {
   changeAlertMode: ChangeAlertMode;
   /** Alerts where you are: rain coming, lightning and warnings at the phone's location. On by default. */
   localAlerts: boolean;
+  /** Weather change alerts were turned off by hand: starring a spot doesn't turn them back on. */
+  alertsOptOut: boolean;
   /** The first-run welcome card has been finished or dismissed. */
   onboarded: boolean;
   /** Built-in spots removed from the Spots list. */
@@ -46,6 +48,7 @@ type SettingsContextValue = Settings & {
   setChangeAlerts: (on: boolean) => void;
   setChangeAlertMode: (mode: ChangeAlertMode) => void;
   setLocalAlerts: (on: boolean) => void;
+  setAlertsOptOut: (on: boolean) => void;
   finishOnboarding: () => void;
   /** Removes a spot from the list. A searched place is deleted. */
   hideSpot: (id: string) => void;
@@ -67,6 +70,7 @@ const Defaults: Settings = {
   changeAlerts: false,
   changeAlertMode: 'all',
   localAlerts: true,
+  alertsOptOut: false,
   onboarded: false,
   hidden: [],
   units: 'imperial',
@@ -114,6 +118,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           if (!Array.isArray(saved.hidden)) saved.hidden = [];
           if (typeof saved.changeAlerts !== 'boolean') saved.changeAlerts = false;
           if (typeof saved.localAlerts !== 'boolean') saved.localAlerts = true;
+          if (typeof saved.alertsOptOut !== 'boolean') saved.alertsOptOut = false;
           if (!['inshore', 'near', 'off'].includes(saved.water)) saved.water = 'near';
           if (!saved.placeWater || typeof saved.placeWater !== 'object') saved.placeWater = {};
           if (!['all', 'fav', 'severe'].includes(saved.changeAlertMode)) saved.changeAlertMode = 'all';
@@ -164,6 +169,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setChangeAlerts: (changeAlerts) => setSettings((s) => ({ ...s, changeAlerts })),
       setChangeAlertMode: (changeAlertMode) => setSettings((s) => ({ ...s, changeAlertMode })),
       setLocalAlerts: (localAlerts) => setSettings((s) => ({ ...s, localAlerts })),
+      setAlertsOptOut: (alertsOptOut) => setSettings((s) => ({ ...s, alertsOptOut })),
       finishOnboarding: () => setSettings((s) => ({ ...s, onboarded: true })),
       hideSpot: (id) =>
         setSettings((s) => {
