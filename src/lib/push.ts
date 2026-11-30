@@ -31,15 +31,21 @@ async function pushToken() {
   return t.data;
 }
 
-/** Tells the server which spots to watch. An empty list (or `enabled` false) stops the alerts. */
-export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all') {
+/** The phone's own place for alerts where you are, rounded to about half a mile. */
+export type Here = { name: string; lat: number; lon: number };
+
+/**
+ * Tells the server which spots to watch. An empty list (`enabled` false and no `here`) stops the alerts.
+ * `here` adds alerts where you are: rain coming, lightning and warnings at the phone's location.
+ */
+export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null) {
   const token = await pushToken();
   if (!token) return false;
-  const body = {
-    kind: 'expo',
-    token,
-    spots: enabled ? spots.slice(0, 30).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, mode })) : [],
-  };
+  const list: { name: string; lat: number; lon: number; mode?: ChangeAlertMode; here?: boolean }[] = enabled
+    ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, mode }))
+    : [];
+  if (here) list.push({ ...here, here: true });
+  const body = { kind: 'expo', token, spots: list };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
