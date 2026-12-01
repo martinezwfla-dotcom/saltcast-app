@@ -2,16 +2,27 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 
+/** One of these real-life activity photos (with the Saltcast Florida logo) is picked at random on each launch. */
+const ART = [
+  require('@/assets/images/splash-fishing.jpg'),
+  require('@/assets/images/splash-boating.jpg'),
+  require('@/assets/images/splash-diving.jpg'),
+  require('@/assets/images/splash-paddling.jpg'),
+  require('@/assets/images/splash-surfing.jpg'),
+  require('@/assets/images/splash-sailing.jpg'),
+];
+
 /** How long the launch artwork stays up after the app is ready, before it fades into Today. */
 const HOLD_MS = 1200;
 const FADE_MS = 450;
 
 /**
- * Full-screen Saltcast launch artwork (logo and wordmark on dark teal, with wave lines). The phone's own launch screen (logo on dark teal, from
+ * Full-screen Saltcast launch artwork: a random activity photo with the logo. The phone's own launch screen (logo on dark teal, from
  * app.json) shows first; this takes over once the app is ready, then fades away.
  * `onShown` fires when the artwork has drawn, so the native launch screen can be hidden without a flash.
  */
 export function BrandSplash({ ready, onShown }: { ready: boolean; onShown: () => void }) {
+  const [art] = useState(() => ART[Math.floor(Math.random() * ART.length)]);
   const [opacity] = useState(() => new Animated.Value(1));
   const [drawn, setDrawn] = useState(false);
   const [done, setDone] = useState(false);
@@ -38,7 +49,7 @@ export function BrandSplash({ ready, onShown }: { ready: boolean; onShown: () =>
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.wrap, { opacity }]} pointerEvents="none">
       <Image
-        source={require('@/assets/images/splash-art.jpg')}
+        source={art}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         onDisplay={() => setDrawn(true)}
