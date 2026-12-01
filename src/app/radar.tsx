@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, Spacing } from '@/constants/theme';
 import { getSpot, Spots } from '@/data/spots';
-import { newsHtml, radarHtml, SiteBase, windHtml, type WindSpot } from '@/lib/radar-html';
+import { fullScript, newsHtml, radarHtml, SiteBase, windHtml, type WindSpot } from '@/lib/radar-html';
 import { useSettings } from '@/state/settings';
 
 export default function RadarScreen() {
@@ -17,6 +17,8 @@ export default function RadarScreen() {
   const [mode, setMode] = useState<Mode>('radar');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // The map's expand button opens it full screen, over the header and the tab bar.
+  const [full, setFull] = useState(false);
   // The Today screen's safety card opens this tab straight to the hurricane tracker.
   const { show, at } = useLocalSearchParams<{ show?: string; at?: string }>();
   const [opened, setOpened] = useState<string>();
@@ -31,6 +33,7 @@ export default function RadarScreen() {
   }
   const pick = (m: Mode) => {
     if (m === mode) return;
+    setFull(false);
     setMode(m);
     setLoading(true);
     setFailed(false);
@@ -39,6 +42,50 @@ export default function RadarScreen() {
   // Wind map dots: our spots (minus ones removed from the list) plus searched/saved places.
   const windSpots: WindSpot[] = [...Spots.filter((s) => !hidden.includes(s.id)), ...customSpots.filter((c) => !Spots.some((s) => s.id === c.id))].map(
     (s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon, fav: favorites.includes(s.id), sel: s.id === spot.id }),
+  );
+
+  const web = (inFull: boolean) => (
+    <WebView
+      key={`${mode === 'tropics' || mode === 'news' ? mode : `${mode}:${spot.id}`}${inFull ? ':full' : ''}`}
+      source={
+        mode === 'radar'
+          ? { html: radarHtml(spot, inFull), baseUrl: SiteBase }
+          : mode === 'wind'
+            ? { html: windHtml(spot, windSpots, inFull), baseUrl: SiteBase }
+            : mode === 'news'
+              ? { html: newsHtml(), baseUrl: SiteBase }
+              : { uri: TropicsUrl }
+      }
+      injectedJavaScriptBeforeContentLoaded={mode === 'tropics' ? `${fullScript('map-card', inFull)}true;` : undefined}
+      injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
+      onShouldStartLoadWithRequest={(req) => {
+        if (!req.isTopFrame || req.url === 'about:blank') return true;
+        // The page itself (and in-page # links) stays; links out (news stories, NWS, NHC, NOAA) open in the browser.
+        if (mode === 'tropics' ? req.url.startsWith(TropicsUrl) : req.url === SiteBase || req.url.startsWith(SiteBase + '#')) return true;
+        WebBrowser.openBrowserAsync(req.url);
+        return false;
+      }}
+      onMessage={(e) => {
+        // The map's expand/shrink button opens or closes the full screen view. A spot tapped on the wind map becomes the current spot, shown on Today.
+        try {
+          const m = JSON.parse(e.nativeEvent.data) as { goto?: string; full?: boolean };
+          if (typeof m.full === 'boolean') setFull(m.full);
+          if (m.goto) {
+            setFull(false);
+            setSpot(m.goto);
+            router.navigate('/');
+          }
+        } catch {}
+      }}
+      onOpenWindow={(e) => {
+        WebBrowser.openBrowserAsync(e.nativeEvent.targetUrl);
+      }}
+      style={styles.web}
+      onLoadEnd={() => !inFull && setLoading(false)}
+      onError={() => (inFull ? setFull(false) : setFailed(true))}
+      allowsInlineMediaPlayback
+      setSupportMultipleWindows={false}
+    />
   );
 
   return (
@@ -67,47 +114,16 @@ export default function RadarScreen() {
             The map couldn&apos;t load. Check your connection and try again.
           </ThemedText>
         ) : (
-          <WebView
-            key={mode === 'tropics' ? 'tropics' : mode === 'news' ? 'news' : `${mode}:${spot.id}`}
-            source={
-              mode === 'radar'
-                ? { html: radarHtml(spot), baseUrl: SiteBase }
-                : mode === 'wind'
-                  ? { html: windHtml(spot, windSpots), baseUrl: SiteBase }
-                  : mode === 'news'
-                    ? { html: newsHtml(), baseUrl: SiteBase }
-                    : { uri: TropicsUrl }
-            }
-            injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
-            onShouldStartLoadWithRequest={(req) => {
-              if (!req.isTopFrame || req.url === 'about:blank') return true;
-              // The page itself (and in-page # links) stays; links out (news stories, NWS, NHC, NOAA) open in the browser.
-              if (mode === 'tropics' ? req.url.startsWith(TropicsUrl) : req.url === SiteBase || req.url.startsWith(SiteBase + '#')) return true;
-              WebBrowser.openBrowserAsync(req.url);
-              return false;
-            }}
-            onMessage={(e) => {
-              // A spot tapped on the wind map: make it the current spot and show its forecast on Today.
-              try {
-                const m = JSON.parse(e.nativeEvent.data) as { goto?: string };
-                if (m.goto) {
-                  setSpot(m.goto);
-                  router.navigate('/');
-                }
-              } catch {}
-            }}
-            onOpenWindow={(e) => {
-              WebBrowser.openBrowserAsync(e.nativeEvent.targetUrl);
-            }}
-            style={styles.web}
-            onLoadEnd={() => setLoading(false)}
-            onError={() => setFailed(true)}
-            allowsInlineMediaPlayback
-            setSupportMultipleWindows={false}
-          />
+          web(false)
         )}
         {loading && !failed ? <ActivityIndicator style={StyleSheet.absoluteFill} color={Colors.dark.accent} /> : null}
       </View>
+      {/* Full screen map: the same page with the map already expanded. Its shrink button closes this. */}
+      <Modal visible={full && mode !== 'news'} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+        <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.full}>
+          {full ? web(true) : null}
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -133,6 +149,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, lineHeight: 36, fontWeight: 700 },
   map: { flex: 1, marginBottom: BottomTabInset },
   web: { flex: 1, backgroundColor: Colors.dark.background },
+  full: { flex: 1, backgroundColor: Colors.dark.background },
   message: { padding: Spacing.four, textAlign: 'center' },
   segment: { flexDirection: 'row', gap: 6, paddingTop: Spacing.two },
   segItem: {
