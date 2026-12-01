@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 
 import { LightningBanner } from '@/components/lightning-banner';
+import { MerchBanner } from '@/components/merch-banner';
 import { ForecastCharts } from '@/components/charts';
 import { Welcome } from '@/components/welcome';
 
@@ -227,6 +228,7 @@ export default function TodayScreen() {
       ) : null}
 
       <WebsiteButton />
+      <MerchBanner />
       <Disclaimer />
     </Screen>
   );

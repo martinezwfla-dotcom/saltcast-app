@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { CatchOfTheWeek } from '@/components/catch';
 import { LocalCard } from '@/components/extras';
+import { MerchBanner } from '@/components/merch-banner';
 import { ThemedText } from '@/components/themed-text';
 import { ActivityPicker, Card, Disclaimer, Header, Icon, Screen, WebsiteButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -54,6 +55,8 @@ export default function DockTalkScreen() {
       </Card>
 
       <CatchOfTheWeek activityId={activityId} />
+
+      <MerchBanner />
 
       <Disclaimer />
     </Screen>
