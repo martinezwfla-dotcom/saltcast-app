@@ -24,11 +24,21 @@ function page(css: string, body: string) {
 <style>${Theme}\n${SiteCss}\n${css}</style></head><body>${body}</body></html>`;
 }
 
+/**
+ * Full screen maps: the map's expand button (the site's fullmap.js) calls window.SC_FULL, which asks the app to open
+ * the map in its own full screen view. In that view the page starts with the map already expanded (SC_FS_START).
+ */
+export function fullScript(panelId: string, full: boolean) {
+  return `window.SC_FULL=function(on){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({full:!!on}));};${
+    full ? `window.SC_FS_START=${JSON.stringify(panelId)};` : ''
+  }`;
+}
+
 function spotJson(spot: Spot) {
   return JSON.stringify({ id: spot.id, name: spot.name, lat: spot.lat, lon: spot.lon }).replace(/</g, '\\u003c');
 }
 
-export function radarHtml(spot: Spot): string {
+export function radarHtml(spot: Spot, full = false): string {
   const css = `${RadarCss}
 #detail{padding:8px 12px 12px}.d-head{display:none}
 .rdr{margin:0;padding:10px;border-radius:12px;box-shadow:none}
@@ -39,6 +49,7 @@ export function radarHtml(spot: Spot): string {
   const body = `<div id="detail"><div class="d-head"></div></div><button type="button" data-radar hidden></button>
 <script>
 var S=${spotJson(spot)};
+${fullScript('radar', full)}
 window.SC_STATE=function(){return {spot:S,water:"near"};};
 try{localStorage.setItem("fwf-radar","1");}catch(e){}
 // Open the radar panel if radar.js didn't already (when this page has no saved storage).
@@ -65,7 +76,7 @@ export type WindSpot = { id: string; name: string; lat: number; lon: number; fav
  * The website's live wind map (wind.js): measured wind arrows at NOAA buoys, coastal stations and airports,
  * moving wind-flow streaks, and the person's spots. Tapping a spot posts {goto: id} back to the app.
  */
-export function windHtml(spot: Spot, spots: WindSpot[]): string {
+export function windHtml(spot: Spot, spots: WindSpot[], full = false): string {
   const css = `${RadarCss}
 #detail{padding:8px 12px 12px}.d-head{display:none}
 .rdr{margin:0;padding:10px;border-radius:12px;box-shadow:none}
@@ -75,6 +86,7 @@ export function windHtml(spot: Spot, spots: WindSpot[]): string {
   const body = `<div id="detail"><div class="d-head"></div></div><button type="button" data-wind hidden></button>
 <script>
 var S=${spotJson(spot)},B=${list};
+${fullScript('windmap', full)}
 window.SC_STATE=function(){return {spot:S,water:"near"};};
 window.SC_BOARD=function(){return B.map(function(b){return {id:b.id,name:b.name,lat:b.lat,lon:b.lon,fav:b.fav,sel:b.sel,st:"na"};});};
 window.SC_GOTO=function(id){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({goto:id}));};
