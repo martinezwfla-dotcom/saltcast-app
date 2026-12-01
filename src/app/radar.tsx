@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +19,9 @@ export default function RadarScreen() {
   const [failed, setFailed] = useState(false);
   // The map's expand button opens it full screen, over the header and the tab bar.
   const [full, setFull] = useState(false);
+  // Measured here, outside the Modal: inside it the safe area reads as zero on iPhone, which put the map's header
+  // (and its shrink button) under the clock and the notch.
+  const insets = useSafeAreaInsets();
   // The Today screen's safety card opens this tab straight to the hurricane tracker.
   const { show, at } = useLocalSearchParams<{ show?: string; at?: string }>();
   const [opened, setOpened] = useState<string>();
@@ -120,9 +123,9 @@ export default function RadarScreen() {
       </View>
       {/* Full screen map: the same page with the map already expanded. Its shrink button closes this. */}
       <Modal visible={full && mode !== 'news'} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
-        <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.full}>
+        <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
           {full ? web(true) : null}
-        </SafeAreaView>
+        </View>
       </Modal>
     </SafeAreaView>
   );
