@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
+import { BrandSplash } from '@/components/brand-splash';
 import { SafetyNotice } from '@/components/safety-notice';
 import { Colors } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
@@ -30,12 +31,19 @@ const Theme = {
   },
 };
 
+const hideNativeSplash = () => {
+  SplashScreen.hideAsync().catch(() => {});
+};
+
+/** Phone launch screen first, then the full-screen Saltcast artwork, which fades out once settings load. */
 function HideSplashWhenReady({ children }: { children: ReactNode }) {
   const { loaded } = useSettings();
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
-  return loaded ? children : null;
+  return (
+    <>
+      {loaded ? children : null}
+      <BrandSplash ready={loaded} onShown={hideNativeSplash} />
+    </>
+  );
 }
 
 /** Keeps the Go alerts up to date, and opens the right spot when one is tapped. */
