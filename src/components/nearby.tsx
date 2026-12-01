@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { NearbyMap } from '@/components/nearby-map';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
@@ -32,16 +33,19 @@ export function NearbyPanel({ spot, activityId }: { spot: Spot; activityId: Acti
   const [filter, setFilter] = useState('all');
   const [all, setAll] = useState(false);
   const [tries, setTries] = useState(0);
+  // Set when the map is dragged to another area: the list follows the middle of the map.
+  const [area, setArea] = useState<{ lat: number; lon: number } | null>(null);
+  const at = area ? { lat: area.lat, lon: area.lon, name: `Map area near ${spot.name}`, area: true } : { lat: spot.lat, lon: spot.lon, name: spot.name };
 
   useEffect(() => {
     let live = true;
-    loadNearby(spot.lat, spot.lon, activityId)
+    loadNearby(at.lat, at.lon, activityId)
       .then((l) => live && setList(l))
       .catch(() => live && (setFailed(true), setList([])));
     return () => {
       live = false;
     };
-  }, [spot.lat, spot.lon, activityId, tries]);
+  }, [at.lat, at.lon, activityId, tries]);
 
   const shown = (list || []).filter((p) => matches(p, filter));
   const cut = all ? shown : shown.slice(0, MAX);
@@ -50,8 +54,20 @@ export function NearbyPanel({ spot, activityId }: { spot: Spot; activityId: Acti
   return (
     <View style={styles.wrap}>
       <ThemedText type="small" themeColor="textSecondary">
-        {mode.title} within {RADIUS_MI} mi of {spot.name}
+        {mode.title} within {RADIUS_MI} mi of {at.name}
       </ThemedText>
+      {area ? (
+        <Pressable
+          onPress={() => {
+            setList(null);
+            setArea(null);
+          }}
+          accessibilityRole="button">
+          <ThemedText type="smallBold" themeColor="accent">
+            Back to {spot.name}
+          </ThemedText>
+        </Pressable>
+      ) : null}
       <View style={styles.row}>
         {mode.filters.map(([id, label]) => (
           <Pressable key={id} onPress={() => setFilter(id)} style={[styles.chip, filter === id && styles.chipOn]} accessibilityRole="button" accessibilityState={{ selected: filter === id }}>
@@ -71,11 +87,23 @@ export function NearbyPanel({ spot, activityId }: { spot: Spot; activityId: Acti
         </View>
       ) : null}
 
+      <NearbyMap
+        center={at}
+        places={shown}
+        busy={list === null}
+        onMove={(lat, lon) => {
+          setList(null);
+          setFailed(false);
+          setAll(false);
+          setArea({ lat, lon });
+        }}
+      />
+
       {list === null ? (
         <View style={styles.row}>
           <ActivityIndicator color={C.accent} />
           <ThemedText type="small" themeColor="textSecondary">
-            Finding places near {spot.name}…
+            Finding places {area ? 'in this map area' : `near ${spot.name}`}…
           </ThemedText>
         </View>
       ) : !cut.length ? (
@@ -98,7 +126,7 @@ export function NearbyPanel({ spot, activityId }: { spot: Spot; activityId: Acti
           ) : null}
         </View>
       ) : (
-        cut.map((p) => <PlaceRow key={`${p.name}${p.lat}`} p={p} spot={spot} boat={!mode.keep} />)
+        cut.map((p) => <PlaceRow key={`${p.name}${p.lat}`} p={p} from={at} boat={!mode.keep} />)
       )}
       {shown.length > cut.length ? (
         <Pressable onPress={() => setAll(true)} accessibilityRole="button">
@@ -121,8 +149,8 @@ export function NearbyPanel({ spot, activityId }: { spot: Spot; activityId: Acti
   );
 }
 
-function PlaceRow({ p, spot, boat }: { p: Place; spot: Spot; boat: boolean }) {
-  const d = miles(spot.lat, spot.lon, p.lat, p.lon);
+function PlaceRow({ p, from, boat }: { p: Place; from: { lat: number; lon: number }; boat: boolean }) {
+  const d = miles(from.lat, from.lon, p.lat, p.lon);
   const dine = boat && !p.fsq && !p.note && /^(Restaurant|Bar)$/.test(p.kind) ? ' · by the docks, call about tie-up' : '';
   return (
     <View style={styles.place}>
