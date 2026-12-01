@@ -8,7 +8,7 @@ import type { Spot } from '@/data/spots';
 /**
  * Weather change alerts. Unlike the Favorable alerts, these come from the Saltcast server:
  * it checks each followed spot every 15 minutes and sends a push when the weather is
- * improving, changing or turns severe. The server only gets the push token and the
+ * improving, worsening or turns severe. The server only gets the push token and the
  * favorite spots' names and positions.
  */
 const Endpoint = 'https://saltcastflorida.com/api/subscribe';
@@ -17,7 +17,7 @@ const Endpoint = 'https://saltcastflorida.com/api/subscribe';
 export type ChangeAlertMode = 'all' | 'fav' | 'severe';
 
 export const ChangeAlertModes: { value: ChangeAlertMode; label: string; desc: string }[] = [
-  { value: 'all', label: 'Every change', desc: 'Improving, changing or severe weather.' },
+  { value: 'all', label: 'Every change', desc: 'Rain coming, improving, worsening or severe weather.' },
   { value: 'fav', label: 'Only Favorable', desc: 'When it turns Favorable, plus NWS warnings.' },
   { value: 'severe', label: 'Warnings only', desc: 'NWS marine and severe weather warnings.' },
 ];
@@ -31,15 +31,22 @@ async function pushToken() {
   return t.data;
 }
 
-/** Tells the server which spots to watch. An empty list (or `enabled` false) stops the alerts. */
-export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all') {
+/** The phone's own place for alerts where you are, rounded to about half a mile. */
+export type Here = { name: string; lat: number; lon: number };
+
+/**
+ * Tells the server which spots to watch. An empty list (`enabled` false and no `here`) stops the alerts.
+ * `here` adds alerts where you are: rain coming, lightning and warnings at the phone's location.
+ * `act` picks the rating rule (surfing, sailing or calm water) and the wording when a spot turns Favorable.
+ */
+export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null, act?: string) {
   const token = await pushToken();
   if (!token) return false;
-  const body = {
-    kind: 'expo',
-    token,
-    spots: enabled ? spots.slice(0, 30).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, mode })) : [],
-  };
+  const list: { name: string; lat: number; lon: number; faces?: number; mode?: ChangeAlertMode; here?: boolean }[] = enabled
+    ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, faces: s.facing, mode }))
+    : [];
+  if (here) list.push({ ...here, here: true });
+  const body = { kind: 'expo', token, spots: list, act };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

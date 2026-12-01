@@ -1,14 +1,18 @@
 import { StyleSheet, View } from 'react-native';
 
+import { CatchOfTheWeek } from '@/components/catch';
+import { LocalCard } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { ActivityPicker, Card, Disclaimer, Header, Icon, Screen, WebsiteButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { currentMonth } from '@/data/monthly';
+import { getSpot } from '@/data/spots';
 import { useSettings } from '@/state/settings';
 
 export default function DockTalkScreen() {
-  const { activityId, setActivity } = useSettings();
+  const { activityId, setActivity, spotId } = useSettings();
+  const spot = getSpot(spotId);
   const activity = getActivity(activityId);
   const month = currentMonth();
 
@@ -17,6 +21,9 @@ export default function DockTalkScreen() {
       <Header title="Dock Talk" subtitle="Local know-how for Florida waters" />
       <WebsiteButton />
       <ActivityPicker value={activityId} onChange={setActivity} />
+
+      <ThemedText type="smallBold">Around {spot.name}</ThemedText>
+      <LocalCard spot={spot} activityId={activityId} />
 
       <Card>
         <ThemedText style={styles.title}>Big picture · {month.name}</ThemedText>
@@ -45,6 +52,8 @@ export default function DockTalkScreen() {
           </View>
         ))}
       </Card>
+
+      <CatchOfTheWeek activityId={activityId} />
 
       <Disclaimer />
     </Screen>

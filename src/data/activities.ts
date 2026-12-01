@@ -1,17 +1,17 @@
 import type { SFSymbol } from 'expo-symbols';
 
 /**
- * Seas up to 1.5 ft are a Go, over 1.5 ft Not ideal, over 2.5 ft No Go.
+ * Seas up to 1.5 ft are a Go, over 1.5 ft Marginal, over 2.5 ft Unfavorable.
  * An hour stays a Go until seas are a quarter of the way from `good` to `maybe`, so
  * `good` sits just below 1.5 ft to put that cutoff at 1.5 ft.
  */
 const SeasLimits = { good: 1.17, maybe: 2.5 };
 
 /**
- * Wind for fishing, boating, diving and kayak/SUP: Go under 15 kt, Not ideal 15 to 20 kt, No Go over 20 kt.
+ * Wind for fishing, boating, diving and kayak/SUP: Go under 15 kt, Marginal 15 to 20 kt, Unfavorable over 20 kt.
  * An hour is a Go until wind is a quarter of the way from `good` to `maybe`, so `good` is set
  * to put that cutoff at 14.5 kt (shown as 15 kt and up when rounded). `maybe` is 20.5 so a wind
- * shown as 20 kt is still Not ideal. Gusts are judged 6 kt higher: Not ideal over about 20 kt, No Go over 26 kt.
+ * shown as 20 kt is still Marginal. Gusts are judged 6 kt higher: Marginal over about 20 kt, Unfavorable over 26 kt.
  */
 const WaterWind = { good: 12.5, maybe: 20.5 };
 

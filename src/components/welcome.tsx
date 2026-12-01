@@ -34,7 +34,7 @@ export function Welcome() {
     }
     if (!favorites.includes(spotId)) toggleFavorite(spotId);
     setChangeAlerts(true);
-    setAlertMsg(`Alerts are on for ${spot.name}. Star more spots to add them.`);
+    setAlertMsg(`Alerts are on for ${spot.name}, plus rain, lightning and warnings where you are. Star more spots to add them.`);
   }
 
   return (

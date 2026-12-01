@@ -46,6 +46,40 @@ function over(value: number, good: number, maybe: number) {
 
 const Rank: Record<Verdict, number> = { go: 2, maybe: 1, nogo: 0 };
 
+/** 0 at or under `a`, `max` at or over `b`, straight line between. */
+const ramp = (v: number | null | undefined, a: number, b: number, max: number) =>
+  v == null ? 0 : v <= a ? 0 : v >= b ? max : ((v - a) / (b - a)) * max;
+
+/** Activities rated on the user's seas + wind rule (Favorable under 1.5 ft and 15 kt). */
+const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
+
+/**
+ * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 2 kt, seas from 0.2 ft,
+ * short steep wind chop, gusts well above the wind and some rain chance each cost points. The biggest counts in
+ * full and the rest at 60%, capped at 29, so the score drops to the 70s on a bumpy Favorable day but never
+ * changes the rating. 100 is rare on purpose: near-glassy water only.
+ */
+function comfort(hour: HourForecast) {
+  const w = hour.wind, h = hour.waveHeight, g = hour.gusts, wp = hour.wavePeriod;
+  const pens: { v: number; reason: string }[] = [
+    { v: w != null && w <= 14.5 ? ramp(w, 2, 14.5, 22) : 0, reason: `Wind ${Math.round(w ?? 0)} kt` },
+    { v: g != null && g <= 20.5 ? ramp(g, 16.5, 20.5, 25) : 0, reason: `Gusts to ${Math.round(g ?? 0)} kt` },
+    { v: h != null && h <= 1.5 ? ramp(h, 0.2, 1.5, 22) : 0, reason: `Seas ${(h ?? 0).toFixed(1)} ft` },
+    {
+      v: h != null && wp != null && wp < 8 ? ramp(-wp, -8, -3, 14) * ramp(h, 0.2, 1, 1) : 0,
+      reason: `Short, choppy waves ${Math.round(wp ?? 0)} s apart`,
+    },
+    {
+      v: !hour.sheltered && g != null && w != null && g <= 20.5 ? ramp(g - w, 3, 10, 8) : 0,
+      reason: `Gusty, ${Math.round((g ?? 0) - (w ?? 0))} kt above the wind`,
+    },
+    { v: ramp(hour.precipChance, 50, 90, 20), reason: `${hour.precipChance}% chance of rain` },
+  ].filter((p) => p.v > 0.5).sort((x, y) => y.v - x.v);
+  const total = pens.reduce((s, p) => s + p.v, 0);
+  const pen = pens.length ? Math.min(29, pens[0].v + (total - pens[0].v) * 0.6) : 0;
+  return { score: Math.round(100 - pen), reasons: pens.filter((p) => p.v >= 6).map((p) => p.reason) };
+}
+
 export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): HourVerdict {
   const r = activity.rules;
   const checks: { name: string; value: number; reason: string }[] = [];
@@ -71,7 +105,9 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       reason: `Gusts to ${Math.round(hour.gusts)} kt`,
     });
     // Gusts far above the steady wind make for a bumpy, unpredictable day.
-    if (hour.wind != null && hour.gusts > r.wind.good && hour.gusts - hour.wind >= 10) {
+    // Not on Inshore: there the wind is the town's, and over land the model's gusts run far above the
+    // steady wind even when the sound is calm.
+    if (!hour.sheltered && hour.wind != null && hour.gusts > r.wind.good && hour.gusts - hour.wind >= 10) {
       checks.push({ name: 'gusty', value: 0.5, reason: `Gusty, ${Math.round(hour.gusts - hour.wind)} kt above the wind` });
     }
   }
@@ -113,7 +149,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     reasons.push(`${hour.precipChance}% chance of rain`);
   }
 
-  // NWS tropical warnings at this spot force No Go; watches cap the hour at Not ideal (same as the website).
+  // NWS tropical warnings at this spot force Unfavorable; watches cap the hour at Marginal (same as the website).
   const trop = tropicalAt(spot, hour.time);
   if (trop?.level === 'warn') {
     worst = -1;
@@ -125,9 +161,15 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
 
   const verdict: Verdict = worst >= 0.75 ? 'go' : worst >= 0 ? 'maybe' : 'nogo';
   const avg = checks.length ? checks.reduce((s, c) => s + Math.max(-1, c.value), 0) / checks.length : 0;
-  const score = Math.round(Math.max(0, Math.min(100, (worst * 0.6 + avg * 0.4) * 100)));
+  let score = Math.round(Math.max(0, Math.min(100, (worst * 0.6 + avg * 0.4) * 100)));
+  let why = reasons;
+  if (verdict === 'go' && CalmWater.has(activity.id)) {
+    const c = comfort(hour);
+    score = c.score;
+    why = c.reasons;
+  }
 
-  return { verdict, score, reasons: reasons.slice(0, 3) };
+  return { verdict, score, reasons: why.slice(0, 3) };
 }
 
 export function betterVerdict(a: Verdict, b: Verdict) {
@@ -138,4 +180,4 @@ export function verdictRank(v: Verdict) {
   return Rank[v];
 }
 
-export const VerdictLabel: Record<Verdict, string> = { go: 'Favorable', maybe: 'Not ideal', nogo: 'No Go' };
+export const VerdictLabel: Record<Verdict, string> = { go: 'Favorable', maybe: 'Marginal', nogo: 'Unfavorable' };

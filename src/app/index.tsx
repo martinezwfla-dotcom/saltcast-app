@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 
+import { LightningBanner } from '@/components/lightning-banner';
 import { ForecastCharts } from '@/components/charts';
 import { Welcome } from '@/components/welcome';
 
 import { ConditionsGrid, DailyForecast, HourlyStrip, TideCard } from '@/components/conditions';
-import { BuoyCard, LocalCard, SafetyAlerts, WaterPicker } from '@/components/extras';
+import { TrendText } from '@/components/trend-text';
+import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
+import { hourKind, SkyIcon } from '@/components/sky-icon';
 import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
@@ -17,15 +20,18 @@ import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
 import { findBestWindows } from '@/lib/best-times';
 import { summarizeDays } from '@/lib/daily';
+import { nowLine } from '@/lib/why';
 import { currentHourIndex, waterFor, WaterLabels } from '@/lib/forecast';
 import { clock, compass, height, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
+import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
+  const { onStar } = useAutoAlerts();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -68,7 +74,10 @@ export default function TodayScreen() {
             </View>
           </Pressable>
           <Pressable
-            onPress={() => toggleFavorite(spotId)}
+            onPress={() => {
+              onStar(spotId);
+              toggleFavorite(spotId);
+            }}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={favorite ? `Remove ${spot.name} from favorites` : `Add ${spot.name} to favorites`}>
@@ -110,7 +119,18 @@ export default function TodayScreen() {
               {activity.name} right now · {spot.region}
               {water !== 'near' ? ` · ${WaterLabels[water].label}` : ''}
             </ThemedText>
-            <ThemedText>{rating.reasons.length ? rating.reasons.join(' · ') : 'Conditions look good.'}</ThemedText>
+            <View style={styles.nowLine}>
+              <SkyIcon kind={hourKind(hour)} size={26} />
+              <ThemedText style={{ flexShrink: 1 }}>{nowLine(hour, rating.reasons)}</ThemedText>
+            </View>
+            {days[0]?.trend ? (
+              <View style={styles.nowLine}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.todayTag}>
+                  TODAY
+                </ThemedText>
+                <TrendText steps={days[0].trend} utcOffset={forecast.utcOffset} />
+              </View>
+            ) : null}
             {offline ? (
               <ThemedText type="small" style={{ color: Colors.dark.maybe }}>
                 No connection. Showing the forecast saved at {clock(forecast.fetchedAt, forecast.utcOffset)}. Pull down to try again.
@@ -147,6 +167,7 @@ export default function TodayScreen() {
             </Pressable>
           </Card>
 
+          <LightningBanner spot={spot} onRadar={() => router.navigate({ pathname: '/radar', params: { show: 'radar', at: String(Date.now()) } })} />
           <SafetyAlerts
             hours={forecast.hours.slice(index)}
             activityId={activityId}
@@ -154,10 +175,9 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
-          <LocalCard spot={spot} activityId={activityId} />
           <ConditionsGrid hour={hour} spot={spot} units={units} />
           <BuoyCard spot={spot} water={water} units={units} />
-          <TideCard forecast={forecast} units={units} stationName={spot.tideStation.name} now={now} />
+          <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
 
           <ThemedText type="smallBold">Next 72 hours</ThemedText>
           <HourlyStrip
@@ -184,8 +204,21 @@ export default function TodayScreen() {
 
           <ThemedText type="smallBold">
             {days.length}-day forecast for {activity.name.toLowerCase()}
+            <ThemedText type="small" themeColor="textSecondary">
+              {'  '}Tap a day for hour by hour
+            </ThemedText>
           </ThemedText>
-          <DailyForecast days={days} units={units} utcOffset={forecast.utcOffset} now={now} />
+          <DailyForecast
+            days={days}
+            units={units}
+            utcOffset={forecast.utcOffset}
+            now={now}
+            activity={activityId}
+            water={water}
+            forecast={forecast}
+            spot={spot}
+            activityInfo={activity}
+          />
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.updated}>
             Updated {clock(forecast.fetchedAt, forecast.utcOffset)}. Data from Open-Meteo and NOAA.
@@ -200,6 +233,8 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
+  nowLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  todayTag: { letterSpacing: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

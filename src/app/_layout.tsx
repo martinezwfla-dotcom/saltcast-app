@@ -6,10 +6,13 @@ import { useEffect, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
+import { BrandSplash } from '@/components/brand-splash';
 import { SafetyNotice } from '@/components/safety-notice';
 import { Colors } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
 import { refreshAlerts, setBackgroundAlerts } from '@/lib/alerts';
+import { findHere } from '@/lib/here';
+import { findNearMe } from '@/lib/near-me';
 import { nearestSpot, syncChangeAlerts } from '@/lib/push';
 import { getSpot } from '@/data/spots';
 import { SettingsProvider, useSettings } from '@/state/settings';
@@ -28,12 +31,19 @@ const Theme = {
   },
 };
 
+const hideNativeSplash = () => {
+  SplashScreen.hideAsync().catch(() => {});
+};
+
+/** Phone launch screen first, then the full-screen Saltcast artwork, which fades out once settings load. */
 function HideSplashWhenReady({ children }: { children: ReactNode }) {
   const { loaded } = useSettings();
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
-  return loaded ? children : null;
+  return (
+    <>
+      {loaded ? children : null}
+      <BrandSplash ready={loaded} onShown={hideNativeSplash} />
+    </>
+  );
 }
 
 /** Keeps the Go alerts up to date, and opens the right spot when one is tapped. */
@@ -59,24 +69,33 @@ function AlertsSync() {
     <>
       <ChangeAlertsSync />
       <AlertTaps />
+      <FollowMe />
     </>
   );
 }
 
-/** Keeps the server's list of watched spots in step with the favorites. */
+/**
+ * Keeps the server's list of watched spots in step with the favorites, plus alerts where you are
+ * (the phone's location, sent each time the app opens, when notifications and location are allowed).
+ */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots } = useSettings();
-  const key = changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode : 'off';
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId } = useSettings();
+  const key =
+    (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
+    (localAlerts ? '#here' : '');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
-    const run = () => syncChangeAlerts(changeAlerts, spots, changeAlertMode).catch(() => false);
+    const run = async () => {
+      const here = localAlerts ? await findHere() : null;
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId).catch(() => false);
+    };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
     // Opening the app refreshes the list, so the server keeps a current token.
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && changeAlerts) run();
+      if (state === 'active' && (changeAlerts || localAlerts)) run();
     });
     return () => {
       clearTimeout(timer);
@@ -88,15 +107,60 @@ function ChangeAlertsSync() {
   return null;
 }
 
+let lastAlertTap = 0;
+
+/**
+ * Follow me: after Near me was used, opening the app (or coming back to it) moves to where the phone is now,
+ * so an old place from another trip doesn't stick. Only when location is already allowed; it never asks.
+ */
+function FollowMe() {
+  const { loaded, followMe, setSpot, addCustomSpot } = useSettings();
+
+  useEffect(() => {
+    if (!loaded || !followMe || Platform.OS === 'web') return;
+    let busy = false;
+    const run = async () => {
+      // A tapped alert just opened its spot: leave it there.
+      if (busy || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      busy = true;
+      const r = await findNearMe({ ask: false });
+      busy = false;
+      if (!r.ok || Date.now() - lastAlertTap < 2 * 60 * 1000) return;
+      if (r.custom) addCustomSpot(r.spot);
+      else setSpot(r.spot.id);
+    };
+    run();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => sub.remove();
+    // Runs when follow-me turns on and on each return to the app, not on every spot change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, followMe]);
+
+  return null;
+}
+
 /** Opens the spot and activity of a Go alert the user tapped. Not available on web. */
 function AlertTaps() {
-  const { setSpot, setActivity, favorites } = useSettings();
+  const { setSpot, setActivity, favorites, addCustomSpot } = useSettings();
   const response = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
     const data = response?.notification.request.content.data as
-      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number }
+      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number; here?: boolean }
       | undefined;
+    // An alert where you are: open the forecast where the phone is now.
+    if (data?.here && !data.spotId) {
+      lastAlertTap = Date.now();
+      router.navigate('/');
+      findNearMe({ ask: false }).then((r) => {
+        if (!r.ok) return;
+        if (r.custom) addCustomSpot(r.spot);
+        else setSpot(r.spot.id);
+      });
+      return;
+    }
     // Weather change alerts from the server carry a position; open the favorite there.
     const near =
       !data?.spotId && typeof data?.lat === 'number' && typeof data?.lon === 'number'
@@ -104,6 +168,7 @@ function AlertTaps() {
         : undefined;
     const spotId = data?.spotId ?? near?.id;
     if (!spotId) return;
+    lastAlertTap = Date.now();
     setSpot(spotId);
     if (data?.activityId) setActivity(data.activityId);
     router.navigate('/');

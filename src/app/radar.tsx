@@ -1,67 +1,103 @@
 import { useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, Spacing } from '@/constants/theme';
-import { getSpot } from '@/data/spots';
+import { getSpot, Spots } from '@/data/spots';
+import { fullScript, newsHtml, radarHtml, SiteBase, windHtml, type WindSpot } from '@/lib/radar-html';
 import { useSettings } from '@/state/settings';
 
 export default function RadarScreen() {
-  const { spotId } = useSettings();
+  const { spotId, favorites, customSpots, hidden, setSpot } = useSettings();
   const spot = getSpot(spotId);
-  const [mode, setMode] = useState<'radar' | 'tropics'>('radar');
+  const [mode, setMode] = useState<Mode>('radar');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // The map's expand button opens it full screen, over the header and the tab bar.
+  const [full, setFull] = useState(false);
+  // Measured here, outside the Modal: inside it the safe area reads as zero on iPhone, which put the map's header
+  // (and its shrink button) under the clock and the notch.
+  const insets = useSafeAreaInsets();
   // The Today screen's safety card opens this tab straight to the hurricane tracker.
   const { show, at } = useLocalSearchParams<{ show?: string; at?: string }>();
   const [opened, setOpened] = useState<string>();
-  if (show === 'tropics' && at !== opened) {
+  // The lightning banner opens it straight to the radar.
+  if ((show === 'tropics' || show === 'radar' || show === 'news' || show === 'wind') && at !== opened) {
     setOpened(at);
-    if (mode !== 'tropics') {
-      setMode('tropics');
+    if (mode !== show) {
+      setMode(show);
       setLoading(true);
       setFailed(false);
     }
   }
-  const pick = (m: 'radar' | 'tropics') => {
+  const pick = (m: Mode) => {
     if (m === mode) return;
+    setFull(false);
     setMode(m);
     setLoading(true);
     setFailed(false);
   };
 
-  const params = new URLSearchParams({
-    lat: String(spot.lat),
-    lon: String(spot.lon),
-    detailLat: String(spot.lat),
-    detailLon: String(spot.lon),
-    zoom: '7',
-    level: 'surface',
-    overlay: 'radar',
-    product: 'radar',
-    menu: '',
-    message: 'true',
-    marker: 'true',
-    type: 'map',
-    location: 'coordinates',
-    metricWind: 'kt',
-    metricTemp: '°F',
-    radarRange: '-1',
-  });
+  // Wind map dots: our spots (minus ones removed from the list) plus searched/saved places.
+  const windSpots: WindSpot[] = [...Spots.filter((s) => !hidden.includes(s.id)), ...customSpots.filter((c) => !Spots.some((s) => s.id === c.id))].map(
+    (s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon, fav: favorites.includes(s.id), sel: s.id === spot.id }),
+  );
+
+  const web = (inFull: boolean) => (
+    <WebView
+      key={`${mode === 'tropics' || mode === 'news' ? mode : `${mode}:${spot.id}`}${inFull ? ':full' : ''}`}
+      source={
+        mode === 'radar'
+          ? { html: radarHtml(spot, inFull), baseUrl: SiteBase }
+          : mode === 'wind'
+            ? { html: windHtml(spot, windSpots, inFull), baseUrl: SiteBase }
+            : mode === 'news'
+              ? { html: newsHtml(), baseUrl: SiteBase }
+              : { uri: TropicsUrl }
+      }
+      injectedJavaScriptBeforeContentLoaded={mode === 'tropics' ? `${fullScript('map-card', inFull)}true;` : undefined}
+      injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
+      onShouldStartLoadWithRequest={(req) => {
+        if (!req.isTopFrame || req.url === 'about:blank') return true;
+        // The page itself (and in-page # links) stays; links out (news stories, NWS, NHC, NOAA) open in the browser.
+        if (mode === 'tropics' ? req.url.startsWith(TropicsUrl) : req.url === SiteBase || req.url.startsWith(SiteBase + '#')) return true;
+        WebBrowser.openBrowserAsync(req.url);
+        return false;
+      }}
+      onMessage={(e) => {
+        // The map's expand/shrink button opens or closes the full screen view. A spot tapped on the wind map becomes the current spot, shown on Today.
+        try {
+          const m = JSON.parse(e.nativeEvent.data) as { goto?: string; full?: boolean };
+          if (typeof m.full === 'boolean') setFull(m.full);
+          if (m.goto) {
+            setFull(false);
+            setSpot(m.goto);
+            router.navigate('/');
+          }
+        } catch {}
+      }}
+      onOpenWindow={(e) => {
+        WebBrowser.openBrowserAsync(e.nativeEvent.targetUrl);
+      }}
+      style={styles.web}
+      onLoadEnd={() => !inFull && setLoading(false)}
+      onError={() => (inFull ? setFull(false) : setFailed(true))}
+      allowsInlineMediaPlayback
+      setSupportMultipleWindows={false}
+    />
+  );
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
-        <ThemedText style={styles.title}>{mode === 'radar' ? 'Radar' : 'Hurricanes'}</ThemedText>
-        <ThemedText themeColor="textSecondary">
-          {mode === 'radar' ? `Live rain and storms near ${spot.name}` : 'Storms, the forecast cone and when they reach Florida'}
-        </ThemedText>
+        <ThemedText style={styles.title}>{Modes[mode].title}</ThemedText>
+        <ThemedText themeColor="textSecondary">{Modes[mode].sub(spot.name)}</ThemedText>
         <View style={styles.segment}>
-          {(['radar', 'tropics'] as const).map((m) => (
+          {(['radar', 'wind', 'news', 'tropics'] as const).map((m) => (
             <Pressable
               key={m}
               onPress={() => pick(m)}
@@ -69,7 +105,7 @@ export default function RadarScreen() {
               accessibilityState={{ selected: mode === m }}
               style={[styles.segItem, mode === m && styles.segOn]}>
               <ThemedText type="smallBold" style={{ color: mode === m ? Colors.dark.background : Colors.dark.text }}>
-                {m === 'radar' ? 'Rain radar' : 'Hurricane tracker'}
+                {Modes[m].label}
               </ThemedText>
             </Pressable>
           ))}
@@ -81,28 +117,28 @@ export default function RadarScreen() {
             The map couldn&apos;t load. Check your connection and try again.
           </ThemedText>
         ) : (
-          <WebView
-            key={mode === 'radar' ? spot.id : 'tropics'}
-            source={{ uri: mode === 'radar' ? `https://embed.windy.com/embed.html?${params}` : TropicsUrl }}
-            injectedJavaScript={mode === 'tropics' ? HideSiteChrome : undefined}
-            onShouldStartLoadWithRequest={(req) => {
-              if (mode === 'radar' || !req.isTopFrame || req.url.startsWith(TropicsUrl) || req.url === 'about:blank') return true;
-              // Links out of the tracker (NHC, NWS, satellite pages) open in the browser.
-              WebBrowser.openBrowserAsync(req.url);
-              return false;
-            }}
-            style={styles.web}
-            onLoadEnd={() => setLoading(false)}
-            onError={() => setFailed(true)}
-            allowsInlineMediaPlayback
-            setSupportMultipleWindows={false}
-          />
+          web(false)
         )}
         {loading && !failed ? <ActivityIndicator style={StyleSheet.absoluteFill} color={Colors.dark.accent} /> : null}
       </View>
+      {/* Full screen map: the same page with the map already expanded. Its shrink button closes this. */}
+      <Modal visible={full && mode !== 'news'} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+        <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+          {full ? web(true) : null}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
+
+type Mode = 'radar' | 'wind' | 'news' | 'tropics';
+
+const Modes: Record<Mode, { label: string; title: string; sub: (name: string) => string }> = {
+  radar: { label: 'Radar', title: 'Radar', sub: (n) => `Rain, lightning and storm warnings near ${n}` },
+  wind: { label: 'Wind', title: 'Live Wind', sub: () => 'Measured wind across Florida. Tap a spot to open it' },
+  news: { label: 'News', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
+  tropics: { label: 'Tropics', title: 'Tropics', sub: () => 'Tropical storms, hurricanes, the forecast cone and when they reach Florida' },
+};
 
 /** The website's hurricane tracker: NHC storms and cone, Florida timing, NWS alerts, outlooks and satellite. */
 const TropicsUrl = 'https://saltcastflorida.com/tropics/';
@@ -116,6 +152,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, lineHeight: 36, fontWeight: 700 },
   map: { flex: 1, marginBottom: BottomTabInset },
   web: { flex: 1, backgroundColor: Colors.dark.background },
+  full: { flex: 1, backgroundColor: Colors.dark.background },
   message: { padding: Spacing.four, textAlign: 'center' },
   segment: { flexDirection: 'row', gap: 6, paddingTop: Spacing.two },
   segItem: {

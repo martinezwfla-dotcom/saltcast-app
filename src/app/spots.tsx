@@ -1,7 +1,9 @@
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { NearMeButton } from '@/components/near-me-button';
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +11,7 @@ import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { Activities } from '@/data/activities';
 import { requestAlertPermission } from '@/lib/alerts';
+import { useAutoAlerts } from '@/lib/auto-alerts';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
@@ -17,7 +20,8 @@ import { useSettings } from '@/state/settings';
 const C = Colors.dark;
 
 function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
-  const { spotId, favorites, setSpot, toggleFavorite, hideSpot } = useSettings();
+  const { spotId, favorites, setSpot, toggleFavorite, hideSpot, setFollowMe } = useSettings();
+  const { onStar } = useAutoAlerts();
   const selected = spot.id === spotId;
   const favorite = favorites.includes(spot.id);
 
@@ -29,6 +33,7 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
         accessibilityState={{ selected }}
         onPress={() => {
           setSpot(spot.id);
+          setFollowMe(false);
           router.navigate('/');
         }}>
         <View style={{ flex: 1 }}>
@@ -51,7 +56,10 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
         </Pressable>
       ) : (
         <Pressable
-          onPress={() => toggleFavorite(spot.id)}
+          onPress={() => {
+            onStar(spot.id);
+            toggleFavorite(spot.id);
+          }}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={favorite ? `Remove ${spot.name} from favorites` : `Add ${spot.name} to favorites`}>
@@ -63,7 +71,7 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
 }
 
 function PlaceSearch() {
-  const { addCustomSpot } = useSettings();
+  const { addCustomSpot, setFollowMe } = useSettings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +96,7 @@ function PlaceSearch() {
 
   function pick(place: Place) {
     addCustomSpot(makeCustomSpot(place));
+    setFollowMe(false);
     setQuery('');
     setResults(null);
     router.navigate('/');
@@ -209,7 +218,7 @@ function GoAlerts() {
 }
 
 function ChangeAlerts() {
-  const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites } = useSettings();
+  const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites, setAlertsOptOut } = useSettings();
   const [denied, setDenied] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -227,6 +236,7 @@ function ChangeAlerts() {
       }
     }
     setChangeAlerts(on);
+    setAlertsOptOut(!on);
   }
 
   return (
@@ -235,7 +245,7 @@ function ChangeAlerts() {
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">Weather change alerts</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Improving, changing or severe weather at your favorite spots, checked every 15 minutes.
+            Rain coming, improving, worsening or severe weather at your favorite spots, checked every 15 minutes.
           </ThemedText>
         </View>
         <Switch
@@ -286,6 +296,74 @@ function ChangeAlerts() {
           {favorites.length
             ? 'No alerts between 9pm and 6am except warnings. Always check forecasts before heading out.'
             : 'Tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
+        </ThemedText>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * Alerts where you are: rain coming, lightning and warnings at the phone's location, sent by the server.
+ * On by default; they start once notifications and location are allowed. The switch turns them off.
+ */
+function LocalAlerts() {
+  const { localAlerts, setLocalAlerts } = useSettings();
+  const [notif, setNotif] = useState<boolean | null>(null);
+  const [loc, setLoc] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const check = () => {
+      Notifications.getPermissionsAsync().then((p) => setNotif(p.granted)).catch(() => setNotif(false));
+      Location.getForegroundPermissionsAsync().then((p) => setLoc(p.granted)).catch(() => setLoc(false));
+    };
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => sub.remove();
+  }, []);
+
+  async function allowNotifications() {
+    setNotif(await requestAlertPermission());
+  }
+  async function allowLocation() {
+    const p = await Location.requestForegroundPermissionsAsync();
+    if (!p.granted && !p.canAskAgain) Linking.openSettings();
+    setLoc(p.granted);
+  }
+
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">Alerts where you are</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Rain coming, lightning within 10 miles and severe weather warnings wherever you are in Florida. Updates each
+            time you open the app.
+          </ThemedText>
+        </View>
+        <Switch
+          value={localAlerts}
+          onValueChange={setLocalAlerts}
+          trackColor={{ true: C.accent, false: C.backgroundElement }}
+          accessibilityLabel="Alerts where you are"
+        />
+      </View>
+      {localAlerts && notif === false ? (
+        <Pressable onPress={allowNotifications} accessibilityRole="button">
+          <ThemedText type="small" themeColor="accent">
+            Notifications are off for Saltcast. Tap to allow them.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {localAlerts && notif && loc === false ? (
+        <Pressable onPress={allowLocation} accessibilityRole="button">
+          <ThemedText type="small" themeColor="accent">
+            Location is off for Saltcast. Tap to allow it while using the app.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {localAlerts && notif && loc ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          On. Quiet from 9pm to 6am except warnings. Always check forecasts before heading out.
         </ThemedText>
       ) : null}
     </Card>
@@ -378,6 +456,7 @@ export default function SpotsScreen() {
         </>
       ) : null}
 
+      <LocalAlerts />
       <GoAlerts />
       <ChangeAlerts />
 

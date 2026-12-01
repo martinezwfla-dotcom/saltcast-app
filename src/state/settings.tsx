@@ -16,17 +16,25 @@ type Settings = {
   customSpots: Spot[];
   /** Go alerts for favorite spots. */
   alerts: AlertSettings;
-  /** Server push alerts when the weather at a favorite is improving, changing or turns severe. */
+  /** Server push alerts when the weather at a favorite is improving, worsening or turns severe. */
   changeAlerts: boolean;
   /** What those alerts cover: every change, only when it turns Favorable, or warnings only. */
   changeAlertMode: ChangeAlertMode;
+  /** Alerts where you are: rain coming, lightning and warnings at the phone's location. On by default. */
+  localAlerts: boolean;
+  /** Weather change alerts were turned off by hand: starring a spot doesn't turn them back on. */
+  alertsOptOut: boolean;
   /** The first-run welcome card has been finished or dismissed. */
   onboarded: boolean;
   /** Built-in spots removed from the Spots list. */
   hidden: string[];
   units: Units;
-  /** Inshore, nearshore (default) or offshore forecasts. */
+  /** Inshore, nearshore (default) or offshore forecasts. For a searched place this is that place's water. */
   water: Water;
+  /** Water picked for each searched place (they keep their own; the 20 spots share `water`). */
+  placeWater: Record<string, Water>;
+  /** After Near me: open on where the phone is now. Picking a spot from the list or search turns it off. */
+  followMe: boolean;
 };
 
 type SettingsContextValue = Settings & {
@@ -39,6 +47,8 @@ type SettingsContextValue = Settings & {
   setAlerts: (alerts: AlertSettings) => void;
   setChangeAlerts: (on: boolean) => void;
   setChangeAlertMode: (mode: ChangeAlertMode) => void;
+  setLocalAlerts: (on: boolean) => void;
+  setAlertsOptOut: (on: boolean) => void;
   finishOnboarding: () => void;
   /** Removes a spot from the list. A searched place is deleted. */
   hideSpot: (id: string) => void;
@@ -46,6 +56,7 @@ type SettingsContextValue = Settings & {
   showSpot: (id?: string) => void;
   setUnits: (units: Units) => void;
   setWater: (water: Water) => void;
+  setFollowMe: (on: boolean) => void;
 };
 
 const StorageKey = SettingsStorageKey;
@@ -58,11 +69,29 @@ const Defaults: Settings = {
   alerts: DefaultAlerts,
   changeAlerts: false,
   changeAlertMode: 'all',
+  localAlerts: true,
+  alertsOptOut: false,
   onboarded: false,
   hidden: [],
   units: 'imperial',
   water: 'near',
+  placeWater: {},
+  followMe: false,
 };
+
+// A searched town that isn't a beach (Placida, Matlacha, Cortez...) sits on a bay or sound, so it starts on
+// Inshore: Nearshore rates the open water a few miles off the beach, which can be rough while the sound is calm.
+const Beachy = /beach|key\b|keys|island|isle|pier|inlet|shores|jetty|sands|surf/i;
+const isWater = (w: unknown): w is Water => w === 'inshore' || w === 'near' || w === 'off';
+
+/** The water used for the current spot and activity. */
+function currentWater(s: Settings): Water {
+  const place = s.customSpots.find((c) => c.id === s.spotId);
+  let w: Water = place ? (isWater(s.placeWater[place.id]) ? s.placeWater[place.id] : Beachy.test(place.name) ? 'near' : 'inshore') : s.water;
+  // Surfing always reads the beach (Nearshore). Kayak & SUP stay close in: Offshore becomes Nearshore.
+  if (s.activityId === 'surfing' || (s.activityId === 'paddling' && w === 'off')) w = 'near';
+  return w;
+}
 
 /** Drops searched places that are neither a favorite nor the current spot. */
 function prune(s: Settings): Settings {
@@ -88,8 +117,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           if (!saved.alerts || !Array.isArray(saved.alerts.activities)) saved.alerts = DefaultAlerts;
           if (!Array.isArray(saved.hidden)) saved.hidden = [];
           if (typeof saved.changeAlerts !== 'boolean') saved.changeAlerts = false;
+          if (typeof saved.localAlerts !== 'boolean') saved.localAlerts = true;
+          if (typeof saved.alertsOptOut !== 'boolean') saved.alertsOptOut = false;
           if (!['inshore', 'near', 'off'].includes(saved.water)) saved.water = 'near';
+          if (!saved.placeWater || typeof saved.placeWater !== 'object') saved.placeWater = {};
           if (!['all', 'fav', 'severe'].includes(saved.changeAlertMode)) saved.changeAlertMode = 'all';
+          // Earlier versions had no follow switch: someone whose spot is a Near me place was using their location.
+          if (typeof saved.followMe !== 'boolean') saved.followMe = /^(place-0|near-)/.test(saved.spotId);
           // People updating from an earlier version have already set the app up.
           if (typeof parsed.onboarded !== 'boolean') saved.onboarded = true;
           setSettings(saved);
@@ -106,6 +140,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SettingsContextValue>(
     () => ({
       ...settings,
+      water: currentWater(settings),
       loaded,
       // Surfing always reads the beach (Nearshore). Kayak & SUP stay close in: Offshore switches to Nearshore, Inshore is kept.
       setActivity: (activityId) =>
@@ -133,6 +168,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setAlerts: (alerts) => setSettings((s) => ({ ...s, alerts })),
       setChangeAlerts: (changeAlerts) => setSettings((s) => ({ ...s, changeAlerts })),
       setChangeAlertMode: (changeAlertMode) => setSettings((s) => ({ ...s, changeAlertMode })),
+      setLocalAlerts: (localAlerts) => setSettings((s) => ({ ...s, localAlerts })),
+      setAlertsOptOut: (alertsOptOut) => setSettings((s) => ({ ...s, alertsOptOut })),
       finishOnboarding: () => setSettings((s) => ({ ...s, onboarded: true })),
       hideSpot: (id) =>
         setSettings((s) => {
@@ -146,7 +183,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         }),
       showSpot: (id) => setSettings((s) => ({ ...s, hidden: id ? s.hidden.filter((h) => h !== id) : [] })),
       setUnits: (units) => setSettings((s) => ({ ...s, units })),
-      setWater: (water) => setSettings((s) => ({ ...s, water })),
+      setFollowMe: (followMe) => setSettings((s) => (s.followMe === followMe ? s : { ...s, followMe })),
+      setWater: (water) =>
+        setSettings((s) =>
+          s.customSpots.some((c) => c.id === s.spotId) ? { ...s, placeWater: { ...s.placeWater, [s.spotId]: water } } : { ...s, water },
+        ),
     }),
     [settings, loaded],
   );
