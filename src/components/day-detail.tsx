@@ -1,5 +1,5 @@
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { dayKind, hourKind, SkyIcon } from '@/components/sky-icon';
@@ -47,9 +47,12 @@ export function DayDetail({
   onClose: () => void;
 }) {
   const d = index != null ? days[index] : undefined;
+  // Measured here, outside the Modal: inside it the safe area reads as zero on iPhone, which put the Back button
+  // under the clock and the signal icons (same fix as the full-screen radar map).
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={!!d} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
         {d && index != null ? (
           <Body
             index={index}
@@ -66,7 +69,7 @@ export function DayDetail({
             onClose={onClose}
           />
         ) : null}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
