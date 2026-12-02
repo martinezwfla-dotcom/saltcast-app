@@ -86,7 +86,7 @@ type Point = { lat: number; lon: number; timezone: string };
  * Where to ask for the forecast. Offshore uses a point about 30 nm out along the way the
  * beach faces, with the land time zone named (far out, "auto" can pick a nautical zone).
  */
-function forecastPoint(spot: Spot, water: Water): Point {
+export function forecastPoint(spot: Spot, water: Water): Point {
   if (water === 'inshore') {
     // Inside the bay or sound, behind the beach: the spot's own inshore point, or about 6 miles back from the
     // offshore point toward land (searched places use the town itself). Same idea as the website.

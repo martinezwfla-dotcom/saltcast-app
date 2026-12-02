@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -6,13 +7,15 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { NearMeButton } from '@/components/near-me-button';
+import { PinColor, SpotMap } from '@/components/spot-map';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { Activities } from '@/data/activities';
+import { Activities, getActivity } from '@/data/activities';
 import { requestAlertPermission } from '@/lib/alerts';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
+import { fetchNowRatings, type NowRating } from '@/lib/spot-ratings';
 import { makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
 import { useSettings } from '@/state/settings';
@@ -397,6 +400,119 @@ function UnitsPicker() {
   );
 }
 
+type View_ = 'list' | 'map';
+const ViewKey = 'spots-view';
+
+/** List or Map, like the website's Map button. Remembered on the phone. */
+function useSpotsView(): [View_, (v: View_) => void] {
+  const [view, setView] = useState<View_>('list');
+  useEffect(() => {
+    AsyncStorage.getItem(ViewKey)
+      .then((v) => v === 'map' && setView('map'))
+      .catch(() => {});
+  }, []);
+  return [
+    view,
+    (v) => {
+      setView(v);
+      AsyncStorage.setItem(ViewKey, v).catch(() => {});
+    },
+  ];
+}
+
+function ViewPicker({ view, onChange }: { view: View_; onChange: (v: View_) => void }) {
+  return (
+    <View style={styles.segment}>
+      {(['list', 'map'] as const).map((v) => {
+        const selected = v === view;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => onChange(v)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={[styles.segmentItem, styles.viewItem, selected && styles.segmentSelected]}>
+            <Icon name={v === 'list' ? 'list.bullet' : 'map'} size={15} color={selected ? C.background : C.text} />
+            <ThemedText type="smallBold" style={{ color: selected ? C.background : C.text }}>
+              {v === 'list' ? 'List' : 'Map'}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The Map view: every spot on the list (plus saved and searched places), pins colored by the rating right now. */
+function MapSection({ spots }: { spots: Spot[] }) {
+  const { activityId, spotId, favorites, units, waterAt, setSpot, setFollowMe } = useSettings();
+  const activity = getActivity(activityId);
+  const [ratings, setRatings] = useState<Record<string, NowRating>>({});
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  // Which water each pin is read on (Inshore / Nearshore / Offshore), so a change reloads the ratings.
+  const key = `${activityId}|${spots.map((s) => `${s.id}:${waterAt(s.id)}`).join(',')}`;
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      setBusy(true);
+      setFailed(false);
+      try {
+        const r = await fetchNowRatings(spots, waterAt, activity);
+        if (live) setRatings(r);
+      } catch {
+        if (live) setFailed(true);
+      } finally {
+        if (live) setBusy(false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // `key` covers the spots, their water and the activity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, tick]);
+
+  // Fresh ratings when the app comes back to the foreground (they are reused for 30 minutes).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setTick((t) => t + 1));
+    return () => sub.remove();
+  }, []);
+
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <SpotMap
+        spots={spots}
+        ratings={ratings}
+        selectedId={spotId}
+        favorites={favorites}
+        units={units}
+        busy={busy}
+        onOpen={(id) => {
+          setSpot(id);
+          setFollowMe(false);
+          router.navigate('/');
+        }}
+      />
+      <View style={styles.legend}>
+        {(['go', 'maybe', 'nogo'] as const).map((v) => (
+          <View key={v} style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: PinColor[v] }]} />
+            <ThemedText type="small">{v === 'go' ? 'Favorable' : v === 'maybe' ? 'Marginal' : 'Unfavorable'}</ThemedText>
+          </View>
+        ))}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        {failed
+          ? "Couldn't load the ratings right now. The pins still open each spot."
+          : `Colors show the ${activity.name.toLowerCase()} rating right now. Tap a pin, then Open this spot.`}
+      </ThemedText>
+    </View>
+  );
+}
+
 export default function SpotsScreen() {
   const { favorites, customSpots, spotId, hidden, showSpot } = useSettings();
   const [editing, setEditing] = useState(false);
@@ -404,6 +520,9 @@ export default function SpotsScreen() {
   const allSpots = [...Spots, ...customSpots];
   const favoriteSpots = favorites.map((id) => allSpots.find((s) => s.id === id)).filter((s): s is Spot => !!s);
   const recent = customSpots.find((s) => s.id === spotId && !favorites.includes(s.id));
+  const [view, setView] = useSpotsView();
+  // On the map: the spots on the list, then saved and searched places.
+  const mapSpots = [...Spots.filter((s) => !hidden.includes(s.id)), ...customSpots.filter((c) => !Spots.some((s) => s.id === c.id))];
 
   return (
     <Screen>
@@ -411,6 +530,7 @@ export default function SpotsScreen() {
         title="Spots"
         subtitle="Pick a spot or search for any Florida beach or town"
         right={
+          view === 'map' ? undefined : (
           <Pressable
             onPress={() => setEditing(!editing)}
             hitSlop={10}
@@ -420,6 +540,7 @@ export default function SpotsScreen() {
               {editing ? 'Done' : 'Edit'}
             </ThemedText>
           </Pressable>
+          )
         }
       />
 
@@ -432,8 +553,18 @@ export default function SpotsScreen() {
 
       <NearMeButton />
       <PlaceSearch />
+      <ViewPicker
+        view={view}
+        onChange={(v) => {
+          setEditing(false);
+          setView(v);
+        }}
+      />
 
-      {recent ? (
+
+      {view === 'map' ? <MapSection spots={mapSpots} /> : null}
+
+      {view === 'list' && recent ? (
         <>
           <ThemedText type="smallBold">Searched place</ThemedText>
           <Card style={styles.list}>
@@ -445,7 +576,7 @@ export default function SpotsScreen() {
         </>
       ) : null}
 
-      {favoriteSpots.length ? (
+      {view === 'list' && favoriteSpots.length ? (
         <>
           <ThemedText type="smallBold">Favorites</ThemedText>
           <Card style={styles.list}>
@@ -460,7 +591,7 @@ export default function SpotsScreen() {
       <GoAlerts />
       <ChangeAlerts />
 
-      {Regions.map((region) => {
+      {view === 'map' ? null : Regions.map((region) => {
         const list = Spots.filter((s) => s.region === region && !hidden.includes(s.id));
         if (!list.length) return null;
         return (
@@ -475,7 +606,7 @@ export default function SpotsScreen() {
         );
       })}
 
-      {removed.length ? (
+      {view === 'list' && removed.length ? (
         <>
           <ThemedText type="smallBold">Removed spots</ThemedText>
           <Card style={styles.list}>
@@ -573,4 +704,8 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   segmentSelected: { backgroundColor: C.accent },
+  viewItem: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#fff' },
 });
