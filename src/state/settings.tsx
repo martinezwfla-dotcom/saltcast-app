@@ -57,6 +57,8 @@ type SettingsContextValue = Settings & {
   setUnits: (units: Units) => void;
   setWater: (water: Water) => void;
   setFollowMe: (on: boolean) => void;
+  /** The water a spot is rated on for the current activity (the Spots map uses it for every pin). */
+  waterAt: (spotId: string) => Water;
 };
 
 const StorageKey = SettingsStorageKey;
@@ -141,6 +143,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     () => ({
       ...settings,
       water: currentWater(settings),
+      waterAt: (spotId) => currentWater({ ...settings, spotId }),
       loaded,
       // Surfing always reads the beach (Nearshore). Kayak & SUP stay close in: Offshore switches to Nearshore, Inshore is kept.
       setActivity: (activityId) =>
