@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { ThemedText } from '@/components/themed-text';
-import { Colors } from '@/constants/theme';
+import { Icon } from '@/components/ui';
+import { Colors, Spacing } from '@/constants/theme';
 import { icon, order, type Place } from '@/lib/nearby';
 
 const C = Colors.dark;
@@ -48,24 +50,57 @@ post({ready:true});
 </script></body></html>`;
 }
 
-/**
- * Map above the Nearby list. Dragging or zooming it a few miles calls onMove with the new middle of the map,
- * so the list can load what's there (same as the website).
- */
-export function NearbyMap({
-  center,
-  places,
-  busy,
-  onMove,
-}: {
+type MapProps = {
   center: Center;
   places: Place[];
   busy: boolean;
   onMove: (lat: number, lon: number) => void;
-}) {
+};
+
+/**
+ * Map above the Nearby list. Dragging or zooming it a few miles calls onMove with the new middle of the map,
+ * so the list can load what's there (same as the website). The expand button (same as the Spots tab map)
+ * opens it full screen; the same corner button there collapses it.
+ */
+export function NearbyMap(props: MapProps) {
+  const [failed, setFailed] = useState(false);
+  const [full, setFull] = useState(false);
+  // Measured here, outside the Modal: inside it the safe area reads as zero on iPhone (same fix as the Spots map).
+  const insets = useSafeAreaInsets();
+
+  if (failed)
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        The map couldn&apos;t load. The list below still works.
+      </ThemedText>
+    );
+  return (
+    <View style={styles.box}>
+      <MapWeb {...props} onFail={() => setFailed(true)} style={styles.web} />
+      <Pressable onPress={() => setFull(true)} style={styles.expand} hitSlop={8} accessibilityRole="button" accessibilityLabel="Full screen map">
+        <Icon name="arrow.up.left.and.arrow.down.right" size={16} color={C.background} />
+      </Pressable>
+      <Modal visible={full} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+        <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+          {full ? <MapWeb {...props} onFail={() => setFull(false)} style={styles.web} /> : null}
+          <Pressable
+            onPress={() => setFull(false)}
+            style={[styles.expand, { top: insets.top + Spacing.two, right: insets.right + Spacing.two }]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close full screen map">
+            <Icon name="arrow.down.right.and.arrow.up.left" size={16} color={C.background} />
+          </Pressable>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+/** One live map page: the small one above the list, or the full screen one. */
+function MapWeb({ center, places, busy, onMove, onFail, style }: MapProps & { onFail: () => void; style: StyleProp<ViewStyle> }) {
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
   // The page is made once per spot: later changes are sent in, so the map keeps where the user moved it.
   const [page] = useState(() => nearbyMapHtml(center));
 
@@ -103,20 +138,14 @@ export function NearbyMap({
     onMove(Math.round(v.lat * 50) / 50, Math.round(v.lon * 50) / 50);
   };
 
-  if (failed)
-    return (
-      <ThemedText type="small" themeColor="textSecondary">
-        The map couldn&apos;t load. The list below still works.
-      </ThemedText>
-    );
   return (
-    <View style={styles.box}>
+    <View style={style}>
       <WebView
         ref={ref}
         source={{ html: page, baseUrl: 'https://saltcastflorida.com/' }}
         originWhitelist={['*']}
         onMessage={onMessage}
-        onError={() => setFailed(true)}
+        onError={onFail}
         scrollEnabled={false}
         bounces={false}
         // Links never open inside the map.
@@ -135,5 +164,19 @@ export function NearbyMap({
 const styles = StyleSheet.create({
   box: { height: 280, borderRadius: 12, overflow: 'hidden', backgroundColor: C.backgroundElement },
   web: { flex: 1, backgroundColor: 'transparent' },
+  full: { flex: 1, backgroundColor: C.background },
+  // Same white corner button as the Spots tab map.
+  expand: {
+    position: 'absolute',
+    top: Spacing.two,
+    right: Spacing.two,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
   wait: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });
