@@ -23,7 +23,6 @@ export default function DockTalkScreen() {
       <WebsiteButton />
       <ActivityPicker value={activityId} onChange={setActivity} />
 
-      <ThemedText type="smallBold">Around {spot.name}</ThemedText>
       <LocalCard spot={spot} activityId={activityId} />
 
       <Card>

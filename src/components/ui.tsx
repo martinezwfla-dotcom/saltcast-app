@@ -92,7 +92,7 @@ export function VerdictPill({ verdict, large }: { verdict: Verdict; large?: bool
 
 export function ActivityPicker({ value, onChange }: { value: ActivityId; onChange: (id: ActivityId) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBleed} contentContainerStyle={styles.chips}>
       {Activities.map((a) => {
         const selected = a.id === value;
         return (
@@ -190,7 +190,10 @@ const styles = StyleSheet.create({
   pillLarge: { paddingHorizontal: 14, paddingVertical: 4, alignSelf: 'center' },
   pillText: { color: C.background, fontWeight: 700, fontSize: 13, lineHeight: 18 },
   pillTextLarge: { fontSize: 16, lineHeight: 22 },
-  chips: { gap: Spacing.two, paddingVertical: Spacing.one },
+  // The chip row runs to the screen edges so the last chip slides off the side (reads as "swipe for more")
+  // instead of being clipped inside the page margin.
+  chipsBleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
+  chips: { gap: Spacing.two, paddingVertical: Spacing.one, paddingHorizontal: Spacing.three },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
