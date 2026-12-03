@@ -227,7 +227,14 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
     });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > MaxBytes) {
+    // The picker doesn't always report the size (e.g. some iCloud photos), so measure the file when it's missing.
+    let size = a.fileSize ?? 0;
+    if (!size) {
+      try {
+        size = (await (await fetch(a.uri)).blob()).size;
+      } catch {}
+    }
+    if (size > MaxBytes) {
       setMsg(
         a.type === 'video'
           ? 'That video is too big (over 8 MB). Trim it to about 10 seconds, or post it on YouTube, Instagram or TikTok and paste the link.'
@@ -280,14 +287,34 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
       // React Native's FormData takes a { uri, name, type } object for a file.
       body.append('photo', { uri: photo.uri, name: `catch.${ext}`, type } as unknown as Blob);
     }
-    try {
-      const r = await fetch(`${SITE}/`, { method: 'POST', body, headers: { Accept: 'text/html' } });
-      if (!r.ok) throw new Error(String(r.status));
-      setState('sent');
-    } catch {
-      setState('error');
-      setMsg("Couldn't send it. Check your connection and try again.");
+    // Up to 2 tries, each stopped after 90 s so a stalled upload on weak signal doesn't hang forever.
+    let why = '';
+    for (let tryNo = 1; tryNo <= 2; tryNo++) {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 90_000);
+      try {
+        const r = await fetch(`${SITE}/`, { method: 'POST', body, headers: { Accept: 'text/html' }, signal: stop.signal });
+        clearTimeout(timer);
+        if (r.ok) {
+          setState('sent');
+          return;
+        }
+        // The server answered: a retry won't help.
+        why =
+          r.status === 413
+            ? `That ${isVideo ? 'video' : 'photo'} is too big to send (8 MB max). Try a smaller one.`
+            : `The website couldn't take it right now (error ${r.status}). Try again in a few minutes.`;
+        break;
+      } catch (e) {
+        clearTimeout(timer);
+        why = stop.signal.aborted
+          ? 'Sending took too long. Try again on Wi-Fi or with a smaller photo.'
+          : "Couldn't send it. Check your connection and try again.";
+        if (__DEV__) console.warn('catch send failed', tryNo, e);
+      }
     }
+    setState('error');
+    setMsg(why);
   };
 
   if (state === 'sent') {
