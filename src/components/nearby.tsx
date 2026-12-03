@@ -17,6 +17,11 @@ export function nearbyLabel(activityId: ActivityId) {
   return `Nearby ${modeFor(activityId).label}`;
 }
 
+/** Row title for Dock Talk, e.g. "Marinas, fuel, bait & food". */
+export function nearbyTitle(activityId: ActivityId) {
+  return modeFor(activityId).title;
+}
+
 // Directions open Apple Maps on iPhone (the phone's own maps app elsewhere). No Google links.
 function directions(p: Place) {
   const ll = `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;

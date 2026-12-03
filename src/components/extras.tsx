@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { NearbyPanel, nearbyLabel } from '@/components/nearby';
+import { NearbyPanel, nearbyTitle } from '@/components/nearby';
 import { Card, Icon, VerdictPill } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import type { ActivityId } from '@/data/activities';
@@ -135,61 +135,91 @@ export function BuoyCard({ spot, water, units }: { spot: Spot; water: Water; uni
   );
 }
 
-function LinkList({ title, links }: { title: string; links: LocalLink[] }) {
+/** "Florida Keys fishing forecast (Florida Sportsman)" -> name + source, so long titles read cleanly on two lines. */
+function splitTitle(t: string) {
+  const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(t);
+  return m ? { name: m[1], source: m[2] } : { name: t, source: '' };
+}
+
+function LinkList({ links }: { links: LocalLink[] }) {
   return (
     <View style={styles.list}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {title} · opens in your browser
-      </ThemedText>
-      {links.map((l) => (
-        <Pressable key={l.url} onPress={() => WebBrowser.openBrowserAsync(l.url)} accessibilityRole="link" style={styles.rowCenter}>
-          <Icon name="arrow.up.right.square" size={14} />
-          <ThemedText type="small" themeColor="accent" style={{ flex: 1 }}>
-            {l.title}
-          </ThemedText>
-        </Pressable>
-      ))}
+      {links.map((l) => {
+        const { name, source } = splitTitle(l.title);
+        return (
+          <Pressable
+            key={l.url}
+            onPress={() => WebBrowser.openBrowserAsync(l.url)}
+            accessibilityRole="link"
+            accessibilityHint="Opens in your browser"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <ThemedText type="smallBold" themeColor="accent">
+                {name}
+              </ThemedText>
+              {source ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {source}
+                </ThemedText>
+              ) : null}
+            </View>
+            <Icon name="arrow.up.right" size={14} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-/** Live cams, local fishing or surf reports, and nearby marinas/shops/food for the spot's area. */
+type Section = 'cams' | 'report' | 'nearby';
+
+/** One full-width row: icon, title, short line under it, and a chevron that flips when open. */
+function SectionRow({ icon, title, sub, on, onPress, first }: { icon: string; title: string; sub: string; on: boolean; onPress: () => void; first?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: on }}
+      style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && { opacity: 0.7 }]}>
+      <View style={[styles.rowIcon, on && { backgroundColor: C.accent }]}>
+        <Icon name={icon as never} size={16} color={on ? C.background : C.accent} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {sub}
+        </ThemedText>
+      </View>
+      <Icon name={on ? 'chevron.up' : 'chevron.down'} size={14} color={C.textSecondary} />
+    </Pressable>
+  );
+}
+
+/** Nearby places, live cams and local fishing or surf reports for the spot's area, as tidy rows that open in place. */
 export function LocalCard({ spot, activityId }: { spot: Spot; activityId: ActivityId }) {
-  const [open, setOpen] = useState<'cams' | 'report' | 'nearby'>();
+  const [open, setOpen] = useState<Section>();
   const near = nearestArea(spot.lat, spot.lon);
   const area = near?.area;
   const report = !area ? [] : activityId === 'surfing' ? area.surfing : area.fishing;
-  const reportName = activityId === 'surfing' ? 'surf' : 'fishing';
-  const where = near?.exact || !area ? spot.name : `the ${area.name} area`;
+  const reportName = activityId === 'surfing' ? 'Surf' : 'Fishing';
+  const toggle = (s: Section) => setOpen(open === s ? undefined : s);
   return (
-    <Card>
-      <View style={styles.buttons}>
-        <Pressable onPress={() => setOpen(open === 'nearby' ? undefined : 'nearby')} style={[styles.btn, open === 'nearby' && styles.btnOn]} accessibilityRole="button" accessibilityState={{ expanded: open === 'nearby' }}>
-          <Icon name="mappin.and.ellipse" size={14} color={open === 'nearby' ? C.background : C.accent} />
-          <ThemedText type="smallBold" style={{ color: open === 'nearby' ? C.background : C.text }}>
-            {nearbyLabel(activityId)}
-          </ThemedText>
-        </Pressable>
-        {area?.cams.length ? (
-          <Pressable onPress={() => setOpen(open === 'cams' ? undefined : 'cams')} style={[styles.btn, open === 'cams' && styles.btnOn]} accessibilityRole="button">
-            <Icon name="video" size={14} color={open === 'cams' ? C.background : C.accent} />
-            <ThemedText type="smallBold" style={{ color: open === 'cams' ? C.background : C.text }}>
-              Live cams
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        {report.length ? (
-          <Pressable onPress={() => setOpen(open === 'report' ? undefined : 'report')} style={[styles.btn, open === 'report' && styles.btnOn]} accessibilityRole="button">
-            <Icon name="doc.text" size={14} color={open === 'report' ? C.background : C.accent} />
-            <ThemedText type="smallBold" style={{ color: open === 'report' ? C.background : C.text }}>
-              Local {reportName} report
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
-      {open === 'nearby' ? <NearbyPanel key={`${spot.id}:${activityId}`} spot={spot} activityId={activityId} /> : null}
-      {open === 'cams' && area ? <LinkList title={`Live cams near ${where}`} links={area.cams} /> : null}
-      {open === 'report' ? <LinkList title={`Local ${reportName} report for ${where}`} links={report} /> : null}
+    <Card style={{ gap: 0 }}>
+      <ThemedText style={[styles.title, { paddingBottom: Spacing.one }]}>Around {spot.name}</ThemedText>
+      <SectionRow first icon="mappin.and.ellipse" title={nearbyTitle(activityId)} sub="Map and list, with directions" on={open === 'nearby'} onPress={() => toggle('nearby')} />
+      {open === 'nearby' ? (
+        <View style={styles.panel}>
+          <NearbyPanel key={`${spot.id}:${activityId}`} spot={spot} activityId={activityId} />
+        </View>
+      ) : null}
+      {area?.cams.length ? (
+        <SectionRow icon="video" title="Live cams" sub={`Beach and water cams near ${near?.exact ? spot.name : area.name}`} on={open === 'cams'} onPress={() => toggle('cams')} />
+      ) : null}
+      {open === 'cams' && area ? <LinkList links={area.cams} /> : null}
+      {report.length ? (
+        <SectionRow icon="doc.text" title={`${reportName} report`} sub="Latest local report from the pros" on={open === 'report'} onPress={() => toggle('report')} />
+      ) : null}
+      {open === 'report' ? <LinkList links={report} /> : null}
     </Card>
   );
 }
@@ -269,19 +299,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: C.backgroundSelected,
   },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  btn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: C.accent,
-  },
-  btnOn: { backgroundColor: C.accent },
-  list: { gap: 8, paddingTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  rowIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.backgroundSelected },
+  panel: { paddingBottom: Spacing.two, gap: Spacing.two },
+  link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: 12, borderRadius: 12, backgroundColor: C.backgroundSelected },
+  list: { gap: 8, paddingBottom: Spacing.two },
   title: { fontSize: 17, lineHeight: 22, fontWeight: 700 },
   tideDay: { gap: 6, paddingTop: Spacing.one },
   stretch: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: 10, borderRadius: 12, backgroundColor: C.backgroundSelected },
