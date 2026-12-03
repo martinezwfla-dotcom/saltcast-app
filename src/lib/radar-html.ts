@@ -34,6 +34,25 @@ export function fullScript(panelId: string, full: boolean) {
   }`;
 }
 
+/**
+ * The expand button, styled like the Spots tab map's: a white square in the map's top right corner with diagonal
+ * arrows (the site puts a round button in the panel header, which was easy to miss). In the full screen view the
+ * same button, with arrows pointing in, closes it; it sits below the clock and notch because the app's full screen
+ * view is padded by the safe area.
+ */
+const OnMapCss = `.rdr-head .fs-btn{display:none}
+.rdr-stage .fs-btn.sc-map{position:absolute;top:10px;right:10px;z-index:5;width:36px;height:36px;border-radius:8px;border:0;background:#fff;color:#0E2A33;
+box-shadow:0 1px 6px rgba(0,0,0,.3);display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0}
+.rdr-stage .fs-btn.sc-map svg{width:18px;height:18px;stroke-width:2.4}
+.rdr-alert,.wnd-near{top:auto!important;right:auto!important;left:10px!important;bottom:44px!important}`;
+const OnMapIcon =
+  '<svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"/></svg>' +
+  '<svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"/></svg>';
+const OnMapScript = `(function(){var I=${JSON.stringify(OnMapIcon)};
+function mv(){document.querySelectorAll(".rdr").forEach(function(p){var b=p.querySelector(".rdr-head [data-fullmap]"),st=p.querySelector(".rdr-stage");
+if(b&&st){b.classList.add("sc-map");b.innerHTML=I;st.appendChild(b);}});}
+new MutationObserver(mv).observe(document.documentElement,{childList:true,subtree:true});mv();})();`;
+
 function spotJson(spot: Spot) {
   return JSON.stringify({ id: spot.id, name: spot.name, lat: spot.lat, lon: spot.lon }).replace(/</g, '\\u003c');
 }
@@ -45,11 +64,13 @@ export function radarHtml(spot: Spot, full = false): string {
 .rdr-x{display:none}
 .rdr-map{height:calc(100vh - 330px)!important;min-height:280px}
 .ltg-banner{margin:0 0 10px}
-@media (max-width:600px){.rdr-map{height:calc(100vh - 330px)!important}}`;
+@media (max-width:600px){.rdr-map{height:calc(100vh - 330px)!important}}
+${OnMapCss}`;
   const body = `<div id="detail"><div class="d-head"></div></div><button type="button" data-radar hidden></button>
 <script>
 var S=${spotJson(spot)};
 ${fullScript('radar', full)}
+${OnMapScript}
 window.SC_STATE=function(){return {spot:S,water:"near"};};
 try{localStorage.setItem("fwf-radar","1");}catch(e){}
 // Open the radar panel if radar.js didn't already (when this page has no saved storage).
@@ -81,12 +102,14 @@ export function windHtml(spot: Spot, spots: WindSpot[], full = false): string {
 #detail{padding:8px 12px 12px}.d-head{display:none}
 .rdr{margin:0;padding:10px;border-radius:12px;box-shadow:none}
 .rdr-x{display:none}
-.wnd .rdr-map{height:calc(100vh - 300px)!important;min-height:300px}`;
+.wnd .rdr-map{height:calc(100vh - 300px)!important;min-height:300px}
+${OnMapCss}`;
   const list = JSON.stringify(spots).replace(/</g, '\\u003c');
   const body = `<div id="detail"><div class="d-head"></div></div><button type="button" data-wind hidden></button>
 <script>
 var S=${spotJson(spot)},B=${list};
 ${fullScript('windmap', full)}
+${OnMapScript}
 window.SC_STATE=function(){return {spot:S,water:"near"};};
 window.SC_BOARD=function(){return B.map(function(b){return {id:b.id,name:b.name,lat:b.lat,lon:b.lon,fav:b.fav,sel:b.sel,st:"na"};});};
 window.SC_GOTO=function(id){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({goto:id}));};
