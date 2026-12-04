@@ -202,6 +202,25 @@ function CatchVideo({ uri, poster, label, onEnd }: { uri: string; poster: string
   );
 }
 
+/**
+ * Posts a form with XMLHttpRequest, not fetch. Expo replaces the global fetch with expo/fetch, which can't send
+ * React Native's { uri, name, type } file parts (it throws before anything goes out), so photo and video sends
+ * always failed. React Native's XMLHttpRequest uploads those files natively.
+ * Resolves with the HTTP status, or status 0 when the connection failed or timed out.
+ */
+function postForm(url: string, body: FormData, timeoutMs: number): Promise<{ status: number; timedOut?: boolean }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Accept', 'text/html');
+    xhr.timeout = timeoutMs;
+    xhr.onload = () => resolve({ status: xhr.status });
+    xhr.onerror = () => resolve({ status: 0 });
+    xhr.ontimeout = () => resolve({ status: 0, timedOut: true });
+    xhr.send(body);
+  });
+}
+
 /** Sends to the same Netlify form ("catch") as the website, so entries land in one inbox. */
 function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const [name, setName] = useState('');
@@ -290,29 +309,23 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
     // Up to 2 tries, each stopped after 90 s (3 min for a video) so a stalled upload on weak signal doesn't hang forever.
     let why = '';
     for (let tryNo = 1; tryNo <= 2; tryNo++) {
-      const stop = new AbortController();
-      const timer = setTimeout(() => stop.abort(), isVideo ? 180_000 : 90_000);
-      try {
-        const r = await fetch(`${SITE}/`, { method: 'POST', body, headers: { Accept: 'text/html' }, signal: stop.signal });
-        clearTimeout(timer);
-        if (r.ok) {
-          setState('sent');
-          return;
-        }
+      const r = await postForm(`${SITE}/`, body, isVideo ? 180_000 : 90_000);
+      if (r.status >= 200 && r.status < 400) {
+        setState('sent');
+        return;
+      }
+      if (r.status > 0) {
         // The server answered: a retry won't help.
+        // Netlify answers 400 (sometimes 413) when the upload is over its 8 MB limit.
         why =
-          // Netlify answers 400 (sometimes 413) when the upload is over its 8 MB limit.
           photo && (r.status === 413 || r.status === 400)
             ? `That ${isVideo ? 'video' : 'photo'} is too big to send (8 MB max). Try a smaller one.`
             : `The website couldn't take it right now (error ${r.status}). Try again in a few minutes.`;
         break;
-      } catch (e) {
-        clearTimeout(timer);
-        why = stop.signal.aborted
-          ? 'Sending took too long. Try again on Wi-Fi or with a smaller photo.'
-          : "Couldn't send it. Check your connection and try again.";
-        if (__DEV__) console.warn('catch send failed', tryNo, e);
       }
+      why = r.timedOut
+        ? 'Sending took too long. Try again on Wi-Fi or with a smaller photo.'
+        : "Couldn't send it. Check your connection and try again.";
     }
     setState('error');
     setMsg(why);
