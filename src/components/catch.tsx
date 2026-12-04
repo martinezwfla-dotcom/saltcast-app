@@ -20,7 +20,7 @@ type Tab = 'fishing' | 'surfing' | 'diving' | 'boating';
 /** img is the photo, or the still shown before a video plays; video is a short MP4 on the website. */
 type Entry = { img: string; name: string; town: string; what?: string; week?: string; alt?: string; video?: string };
 
-const MaxBytes = 8 * 1024 * 1024; // the website's form host refuses bigger files
+const MaxBytes = 8_000_000; // the website's form host refuses uploads over about 8 MB (answers 400)
 const VideoMax = 40_000; // a video holds the rotation until it ends, or this long at most (same as the website)
 const full = (u: string) => (u.startsWith('http') ? u : SITE + u);
 type CatchList = Partial<Record<Tab, Entry[]>>;
@@ -287,11 +287,11 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
       // React Native's FormData takes a { uri, name, type } object for a file.
       body.append('photo', { uri: photo.uri, name: `catch.${ext}`, type } as unknown as Blob);
     }
-    // Up to 2 tries, each stopped after 90 s so a stalled upload on weak signal doesn't hang forever.
+    // Up to 2 tries, each stopped after 90 s (3 min for a video) so a stalled upload on weak signal doesn't hang forever.
     let why = '';
     for (let tryNo = 1; tryNo <= 2; tryNo++) {
       const stop = new AbortController();
-      const timer = setTimeout(() => stop.abort(), 90_000);
+      const timer = setTimeout(() => stop.abort(), isVideo ? 180_000 : 90_000);
       try {
         const r = await fetch(`${SITE}/`, { method: 'POST', body, headers: { Accept: 'text/html' }, signal: stop.signal });
         clearTimeout(timer);
@@ -301,7 +301,8 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
         }
         // The server answered: a retry won't help.
         why =
-          r.status === 413
+          // Netlify answers 400 (sometimes 413) when the upload is over its 8 MB limit.
+          photo && (r.status === 413 || r.status === 400)
             ? `That ${isVideo ? 'video' : 'photo'} is too big to send (8 MB max). Try a smaller one.`
             : `The website couldn't take it right now (error ${r.status}). Try again in a few minutes.`;
         break;
