@@ -169,10 +169,8 @@ export function CatchOfTheWeek({ activityId }: { activityId: ActivityId }) {
         <SendPhotoForm tab={tab} onClose={() => setSending(false)} />
       ) : (
         <Pressable onPress={() => setSending(true)} style={styles.sendBtn} accessibilityRole="button">
-          <Icon name="camera" size={16} />
-          <ThemedText type="smallBold" themeColor="accent">
-            Send us your photo or video
-          </ThemedText>
+          <Icon name="camera.fill" size={22} color={C.background} />
+          <ThemedText style={styles.sendBtnText}>Send us your photo or video</ThemedText>
         </Pressable>
       )}
     </Card>
@@ -479,7 +477,21 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.border },
   dotOn: { backgroundColor: C.accent },
   vtag: { color: C.accent },
-  sendBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8, minHeight: 44 },
+  // Big, filled button so readers can find it (it used to be a small text link).
+  sendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    alignSelf: 'stretch',
+    backgroundColor: C.accent,
+    borderRadius: 999,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    minHeight: 54,
+    marginTop: Spacing.one,
+  },
+  sendBtnText: { color: C.background, fontSize: 17, lineHeight: 22, fontWeight: 700 },
   form: { gap: Spacing.two, paddingTop: Spacing.one, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   formTitle: { fontSize: 16, lineHeight: 22, fontWeight: 700, paddingTop: Spacing.one },
   input: {
