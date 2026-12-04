@@ -368,21 +368,30 @@ function SendPhotoForm({ tab, onClose }: { tab: Tab; onClose: () => void }) {
       <Field label="Email (not shown, only so we can reach you)" value={email} onChange={setEmail} max={80} email />
       <Field label="What did you catch or ride? (optional)" value={caption} onChange={setCaption} placeholder="e.g. 28 inch redfish on a jig" max={120} />
 
-      <Pressable onPress={pick} style={styles.pick} accessibilityRole="button">
-        {photo ? (
+      {photo ? (
+        <Pressable onPress={pick} style={styles.pick} accessibilityRole="button">
           <Image source={{ uri: photo.uri }} style={styles.thumb} contentFit="cover" />
-        ) : (
-          <Icon name="photo.on.rectangle" size={22} />
-        )}
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold" themeColor="accent">
-            {photo ? (isVideo ? 'Change video' : 'Change photo') : 'Choose a photo or short video'}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
+          <View style={{ flex: 1 }}>
+            <ThemedText type="smallBold" themeColor="accent">
+              {isVideo ? 'Change video' : 'Change photo'}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Under 8 MB, so keep videos to about 10 seconds.
+            </ThemedText>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={{ gap: 6 }}>
+          {/* Big, filled button so it's easy to find (it used to be a small dashed box). */}
+          <Pressable onPress={pick} style={styles.pickBtn} accessibilityRole="button">
+            <Icon name="photo.on.rectangle" size={22} color={C.background} />
+            <ThemedText style={styles.pickBtnText}>Choose a photo or short video</ThemedText>
+          </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
             Under 8 MB, so keep videos to about 10 seconds.
           </ThemedText>
         </View>
-      </Pressable>
+      )}
       <Field
         label="Longer video? Paste a link instead (YouTube, Instagram, TikTok or Facebook, optional)"
         value={link}
@@ -505,6 +514,18 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
   },
   pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.border, borderStyle: 'dashed', minHeight: 44 },
+  pickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: C.accent,
+    borderRadius: 999,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    minHeight: 54,
+  },
+  pickBtnText: { color: C.background, fontSize: 17, lineHeight: 22, fontWeight: 700 },
   thumb: { width: 56, height: 56, borderRadius: 8 },
   okRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   formButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
