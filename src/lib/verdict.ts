@@ -54,6 +54,18 @@ const ramp = (v: number | null | undefined, a: number, b: number, max: number) =
 const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
 
 /**
+ * Short, steep chop counts one step rougher than its height (same as the website and server alerts).
+ * Seas 1.5 to 2.5 ft under 5 s apart: Unfavorable. Seas 1.2 to 1.5 ft under 4 s apart: Marginal.
+ * Wave period is the combined seas' period; Inshore has none, so it is never chop there.
+ */
+export function chopStep(h: number | null, wp: number | null): 'maybe' | 'nogo' | null {
+  if (h == null || wp == null) return null;
+  if (h > 1.5 && h <= 2.5 && wp < 5) return 'nogo';
+  if (h >= 1.2 && h <= 1.5 && wp < 4) return 'maybe';
+  return null;
+}
+
+/**
  * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 2 kt, seas from 0.2 ft,
  * short steep wind chop, gusts well above the wind and some rain chance each cost points. The biggest counts in
  * full and the rest at 60%, capped at 29, so the score drops to the 70s on a bumpy Favorable day but never
@@ -111,7 +123,14 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       checks.push({ name: 'gusty', value: 0.5, reason: `Gusty, ${Math.round(hour.gusts - hour.wind)} kt above the wind` });
     }
   }
-  if (hour.waveHeight != null) {
+  const chop = CalmWater.has(activity.id) || activity.id === 'sailing' ? chopStep(hour.waveHeight, hour.wavePeriod) : null;
+  if (chop && hour.waveHeight != null && hour.wavePeriod != null) {
+    checks.push({
+      name: 'chop',
+      value: chop === 'nogo' ? -0.5 : 0.5,
+      reason: `Short, choppy ${hour.waveHeight.toFixed(1)} ft seas, ${+hour.wavePeriod.toFixed(1)} s apart`,
+    });
+  } else if (hour.waveHeight != null) {
     checks.push({
       name: 'waves',
       value: under(hour.waveHeight, r.waves.good, r.waves.maybe),
