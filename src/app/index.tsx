@@ -155,7 +155,7 @@ export default function TodayScreen() {
                 const slug = near?.exact ? near.area.slug : undefined;
                 const url = slug ? `https://saltcastflorida.com/spots/${slug}/` : 'https://saltcastflorida.com/';
                 Share.share({
-                  message: `${spot.name} ${activity.name.toLowerCase()} right now: ${VerdictLabel[rating.verdict]}. Wind ${compass(hour.windDir)} ${windSpeed(hour.wind, units)}, seas ${height(hour.waveHeight, units)}. Check it on Saltcast Florida: ${url}`,
+                  message: `${spot.name} ${activity.name.toLowerCase()} right now: ${VerdictLabel[rating.verdict]}. Wind ${compass(hour.windDir)} ${windSpeed(hour.wind, units)}, seas ${height(hour.waveHeight, units)}. Check it on Saltcast Florida: ${url}\n\nGet the free Saltcast Florida app: https://apps.apple.com/app/id6827294779`,
                 }).catch(() => {});
               }}
               style={styles.share}
