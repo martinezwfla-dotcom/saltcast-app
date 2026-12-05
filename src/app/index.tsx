@@ -10,6 +10,7 @@ import { Welcome } from '@/components/welcome';
 
 import { ConditionsGrid, DailyForecast, HourlyStrip, TideCard } from '@/components/conditions';
 import { TrendText } from '@/components/trend-text';
+import { WeatherBackdrop } from '@/components/weather-backdrop';
 import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
@@ -110,6 +111,7 @@ export default function TodayScreen() {
       ) : hour && rating ? (
         <>
           <Card style={styles.verdictCard}>
+            <WeatherBackdrop hour={hour} />
             <View style={styles.verdictRow}>
               <ThemedText style={styles.townName} numberOfLines={2}>
                 {spot.name}
@@ -299,7 +301,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
   },
-  verdictCard: { alignItems: 'flex-start', gap: Spacing.two },
+  verdictCard: { alignItems: 'flex-start', gap: Spacing.two, overflow: 'hidden' },
   nextBest: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   updated: { textAlign: 'center' },
   share: {
