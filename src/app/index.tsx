@@ -124,6 +124,11 @@ export default function TodayScreen() {
               <SkyIcon kind={hourKind(hour)} size={26} />
               <ThemedText style={{ flexShrink: 1 }}>{nowLine(hour, rating.reasons)}</ThemedText>
             </View>
+            {rating.warning ? (
+              <View style={styles.rainWarn}>
+                <ThemedText style={styles.rainWarnText}>{rating.warning}</ThemedText>
+              </View>
+            ) : null}
             {days[0]?.trend ? (
               <View style={styles.nowLine}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.todayTag}>
@@ -236,6 +241,17 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   nowLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  rainWarn: {
+    alignSelf: 'stretch',
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.dark.noGo,
+    backgroundColor: 'rgba(240, 96, 93, 0.14)',
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 8,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  rainWarnText: { fontWeight: '600', fontSize: 15, lineHeight: 21 },
   todayTag: { letterSpacing: 1 },
   header: {
     flexDirection: 'row',

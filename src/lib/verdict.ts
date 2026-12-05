@@ -11,6 +11,8 @@ export type HourVerdict = {
   score: number;
   /** Short plain-language reasons, worst first. */
   reasons: string[];
+  /** Thunderstorms or pouring rain: the warning line shown under the rating. */
+  warning?: string;
 };
 
 const Thunderstorm = (code: number | null) => code != null && code >= 95;
@@ -160,9 +162,23 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
   let worst = Math.min(1, ...checks.map((c) => c.value));
   const reasons = [...checks].filter((c) => c.value < 1).sort((a, b) => a.value - b.value).map((c) => c.reason);
 
-  if (Thunderstorm(hour.weatherCode)) {
+  // Never Favorable while it pours (same as the website): heavy rain or violent showers (codes 65, 82) are
+  // Unfavorable, steady moderate rain (63, 81) Marginal at most, whatever the seas and wind.
+  const code = hour.weatherCode;
+  const pour = code === 65 || code === 82 ? 'Heavy rain' : code === 63 || code === 81 ? 'Steady rain' : null;
+  let warning: string | undefined;
+  if (Thunderstorm(code)) {
     worst = -1;
-    reasons.unshift('Thunderstorms');
+    reasons.unshift('Thunderstorms and lightning');
+    warning = 'Thunderstorms and lightning in the area. Stay off the water until they pass.';
+  } else if (pour) {
+    const fine = worst >= 0.75;
+    const water = activity.id === 'surfing' ? 'the surf is fine' : 'seas and wind are fine';
+    worst = Math.min(worst, pour === 'Heavy rain' ? -0.5 : 0.4);
+    reasons.unshift(fine ? `${pour}, though ${water}` : pour);
+    warning = fine
+      ? `${water[0].toUpperCase()}${water.slice(1)}, but ${pour.toLowerCase()} is in the area. Expect low visibility.`
+      : `${pour} in the area too. Expect low visibility.`;
   } else if (hour.precipChance != null && hour.precipChance >= 60) {
     worst = Math.min(worst, 0.4);
     reasons.push(`${hour.precipChance}% chance of rain`);
@@ -188,7 +204,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     why = c.reasons;
   }
 
-  return { verdict, score, reasons: why.slice(0, 3) };
+  return { verdict, score, reasons: why.slice(0, 3), warning };
 }
 
 export function betterVerdict(a: Verdict, b: Verdict) {
