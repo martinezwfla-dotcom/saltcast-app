@@ -90,6 +90,16 @@ export function VerdictPill({ verdict, large }: { verdict: Verdict; large?: bool
   );
 }
 
+/** The 0-100 score in a tinted pill of the rating's color, like the website's "79/100". */
+export function ScorePill({ verdict, score }: { verdict: Verdict; score: number }) {
+  const c = VerdictColor[verdict];
+  return (
+    <View style={[styles.scorePill, { borderColor: `${c}88`, backgroundColor: `${c}26` }]}>
+      <ThemedText style={[styles.scoreText, { color: c }]}>{score}/100</ThemedText>
+    </View>
+  );
+}
+
 export function ActivityPicker({ value, onChange }: { value: ActivityId; onChange: (id: ActivityId) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBleed} contentContainerStyle={styles.chips}>
@@ -190,6 +200,8 @@ const styles = StyleSheet.create({
   pillLarge: { paddingHorizontal: 14, paddingVertical: 4, alignSelf: 'center' },
   pillText: { color: C.background, fontWeight: 700, fontSize: 13, lineHeight: 18 },
   pillTextLarge: { fontSize: 16, lineHeight: 22 },
+  scorePill: { borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 3, alignSelf: 'center' },
+  scoreText: { fontWeight: 800, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
   // The chip row runs to the screen edges so the last chip slides off the side (reads as "swipe for more")
   // instead of being clipped inside the page margin.
   chipsBleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },

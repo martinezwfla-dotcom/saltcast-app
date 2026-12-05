@@ -11,6 +11,11 @@ export type HourVerdict = {
   score: number;
   /** Short plain-language reasons, worst first. */
   reasons: string[];
+  /** The 0-100 number shown next to the rating, kept inside the rating's band like the website:
+   *  Favorable 70-100, Marginal 40-69, Unfavorable 0-39. */
+  shown: number;
+  /** Thunderstorms or pouring rain: the warning line shown under the rating. */
+  warning?: string;
 };
 
 const Thunderstorm = (code: number | null) => code != null && code >= 95;
@@ -52,6 +57,18 @@ const ramp = (v: number | null | undefined, a: number, b: number, max: number) =
 
 /** Activities rated on the user's seas + wind rule (Favorable under 1.5 ft and 15 kt). */
 const CalmWater = new Set(['fishing', 'boating', 'diving', 'paddling']);
+
+/**
+ * Short, steep chop counts one step rougher than its height (same as the website and server alerts).
+ * Seas 1.5 to 2.5 ft under 5 s apart: Unfavorable. Seas 1.2 to 1.5 ft under 4 s apart: Marginal.
+ * Wave period is the combined seas' period; Inshore has none, so it is never chop there.
+ */
+export function chopStep(h: number | null, wp: number | null): 'maybe' | 'nogo' | null {
+  if (h == null || wp == null) return null;
+  if (h > 1.5 && h <= 2.5 && wp < 5) return 'nogo';
+  if (h >= 1.2 && h <= 1.5 && wp < 4) return 'maybe';
+  return null;
+}
 
 /**
  * Inside Favorable, how comfortable is it? Same as the website's score(): wind from 2 kt, seas from 0.2 ft,
@@ -111,7 +128,14 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       checks.push({ name: 'gusty', value: 0.5, reason: `Gusty, ${Math.round(hour.gusts - hour.wind)} kt above the wind` });
     }
   }
-  if (hour.waveHeight != null) {
+  const chop = CalmWater.has(activity.id) || activity.id === 'sailing' ? chopStep(hour.waveHeight, hour.wavePeriod) : null;
+  if (chop && hour.waveHeight != null && hour.wavePeriod != null) {
+    checks.push({
+      name: 'chop',
+      value: chop === 'nogo' ? -0.5 : 0.5,
+      reason: `Short, choppy ${hour.waveHeight.toFixed(1)} ft seas, ${+hour.wavePeriod.toFixed(1)} s apart`,
+    });
+  } else if (hour.waveHeight != null) {
     checks.push({
       name: 'waves',
       value: under(hour.waveHeight, r.waves.good, r.waves.maybe),
@@ -141,9 +165,23 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
   let worst = Math.min(1, ...checks.map((c) => c.value));
   const reasons = [...checks].filter((c) => c.value < 1).sort((a, b) => a.value - b.value).map((c) => c.reason);
 
-  if (Thunderstorm(hour.weatherCode)) {
+  // Never Favorable while it pours (same as the website): heavy rain or violent showers (codes 65, 82) are
+  // Unfavorable, steady moderate rain (63, 81) Marginal at most, whatever the seas and wind.
+  const code = hour.weatherCode;
+  const pour = code === 65 || code === 82 ? 'Heavy rain' : code === 63 || code === 81 ? 'Steady rain' : null;
+  let warning: string | undefined;
+  if (Thunderstorm(code)) {
     worst = -1;
-    reasons.unshift('Thunderstorms');
+    reasons.unshift('Thunderstorms and lightning');
+    warning = 'Thunderstorms and lightning in the area. Stay off the water until they pass.';
+  } else if (pour) {
+    const fine = worst >= 0.75;
+    const water = activity.id === 'surfing' ? 'the surf is fine' : 'seas and wind are fine';
+    worst = Math.min(worst, pour === 'Heavy rain' ? -0.5 : 0.4);
+    reasons.unshift(fine ? `${pour}, though ${water}` : pour);
+    warning = fine
+      ? `${water[0].toUpperCase()}${water.slice(1)}, but ${pour.toLowerCase()} is in the area. Expect low visibility.`
+      : `${pour} in the area too. Expect low visibility.`;
   } else if (hour.precipChance != null && hour.precipChance >= 60) {
     worst = Math.min(worst, 0.4);
     reasons.push(`${hour.precipChance}% chance of rain`);
@@ -169,7 +207,13 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     why = c.reasons;
   }
 
-  return { verdict, score, reasons: why.slice(0, 3) };
+  const shown =
+    verdict === 'go'
+      ? Math.max(70, Math.min(100, score))
+      : verdict === 'maybe'
+        ? 40 + Math.round((Math.max(0, Math.min(0.75, worst)) / 0.75) * 29)
+        : Math.max(5, Math.min(39, Math.round(39 * (1 + Math.max(-1, worst)))));
+  return { verdict, score, shown, reasons: why.slice(0, 3), warning };
 }
 
 export function betterVerdict(a: Verdict, b: Verdict) {

@@ -21,7 +21,7 @@ function factorOf(reason: string): Factor {
   if (r.includes(' in effect')) return 'trop';
   if (r.startsWith('gust')) return 'gust';
   if (r.includes('rain')) return 'rain';
-  if (r.startsWith('seas') || r.startsWith('small surf')) return 'seas';
+  if (r.startsWith('seas') || r.startsWith('small surf') || r.startsWith('short, choppy')) return 'seas';
   if (r.startsWith('onshore')) return 'onshore';
   if (r.includes('wind')) return 'wind';
   return 'other';

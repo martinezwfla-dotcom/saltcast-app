@@ -13,7 +13,7 @@ import { TrendText } from '@/components/trend-text';
 import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
-import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, VerdictPill, WebsiteButton } from '@/components/ui';
+import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { getSpot } from '@/data/spots';
@@ -114,7 +114,10 @@ export default function TodayScreen() {
               <ThemedText style={styles.townName} numberOfLines={2}>
                 {spot.name}
               </ThemedText>
-              <VerdictPill verdict={rating.verdict} large />
+              <View style={styles.verdictSide}>
+                <VerdictPill verdict={rating.verdict} large />
+                <ScorePill verdict={rating.verdict} score={rating.shown} />
+              </View>
             </View>
             <ThemedText type="small" themeColor="textSecondary">
               {activity.name} right now · {spot.region}
@@ -124,6 +127,11 @@ export default function TodayScreen() {
               <SkyIcon kind={hourKind(hour)} size={26} />
               <ThemedText style={{ flexShrink: 1 }}>{nowLine(hour, rating.reasons)}</ThemedText>
             </View>
+            {rating.warning ? (
+              <View style={styles.rainWarn}>
+                <ThemedText style={styles.rainWarnText}>{rating.warning}</ThemedText>
+              </View>
+            ) : null}
             {days[0]?.trend ? (
               <View style={styles.nowLine}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.todayTag}>
@@ -236,6 +244,18 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   nowLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  verdictSide: { alignItems: 'center', gap: 6 },
+  rainWarn: {
+    alignSelf: 'stretch',
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.dark.noGo,
+    backgroundColor: 'rgba(240, 96, 93, 0.14)',
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 8,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  rainWarnText: { fontWeight: '600', fontSize: 15, lineHeight: 21 },
   todayTag: { letterSpacing: 1 },
   header: {
     flexDirection: 'row',
