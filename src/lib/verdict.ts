@@ -11,6 +11,9 @@ export type HourVerdict = {
   score: number;
   /** Short plain-language reasons, worst first. */
   reasons: string[];
+  /** The 0-100 number shown next to the rating, kept inside the rating's band like the website:
+   *  Favorable 70-100, Marginal 40-69, Unfavorable 0-39. */
+  shown: number;
   /** Thunderstorms or pouring rain: the warning line shown under the rating. */
   warning?: string;
 };
@@ -204,7 +207,13 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     why = c.reasons;
   }
 
-  return { verdict, score, reasons: why.slice(0, 3), warning };
+  const shown =
+    verdict === 'go'
+      ? Math.max(70, Math.min(100, score))
+      : verdict === 'maybe'
+        ? 40 + Math.round((Math.max(0, Math.min(0.75, worst)) / 0.75) * 29)
+        : Math.max(5, Math.min(39, Math.round(39 * (1 + Math.max(-1, worst)))));
+  return { verdict, score, shown, reasons: why.slice(0, 3), warning };
 }
 
 export function betterVerdict(a: Verdict, b: Verdict) {

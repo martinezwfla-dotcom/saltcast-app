@@ -13,7 +13,7 @@ import { TrendText } from '@/components/trend-text';
 import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
-import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, VerdictPill, WebsiteButton } from '@/components/ui';
+import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { getSpot } from '@/data/spots';
@@ -114,7 +114,10 @@ export default function TodayScreen() {
               <ThemedText style={styles.townName} numberOfLines={2}>
                 {spot.name}
               </ThemedText>
-              <VerdictPill verdict={rating.verdict} large />
+              <View style={styles.verdictSide}>
+                <VerdictPill verdict={rating.verdict} large />
+                <ScorePill verdict={rating.verdict} score={rating.shown} />
+              </View>
             </View>
             <ThemedText type="small" themeColor="textSecondary">
               {activity.name} right now · {spot.region}
@@ -241,6 +244,7 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   nowLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  verdictSide: { alignItems: 'center', gap: 6 },
   rainWarn: {
     alignSelf: 'stretch',
     borderLeftWidth: 4,
