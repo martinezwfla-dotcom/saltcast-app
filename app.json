@@ -53,6 +53,7 @@
           "color": "#0E2A33",
           "sounds": [
             "./assets/sounds/fav-fishing.wav",
+            "./assets/sounds/fish-on.wav",
             "./assets/sounds/fav-boating.wav",
             "./assets/sounds/fav-diving.wav",
             "./assets/sounds/fav-paddle.wav",
