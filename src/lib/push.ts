@@ -38,8 +38,16 @@ export type Here = { name: string; lat: number; lon: number };
  * Tells the server which spots to watch. An empty list (`enabled` false and no `here`) stops the alerts.
  * `here` adds alerts where you are: rain coming, lightning and warnings at the phone's location.
  * `act` picks the rating rule (surfing, sailing or calm water) and the wording when a spot turns Favorable.
+ * `voice` false turns off the spoken alert sounds ("Surf's up!", the warning horn).
  */
-export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null, act?: string) {
+export async function syncChangeAlerts(
+  enabled: boolean,
+  spots: Spot[],
+  mode: ChangeAlertMode = 'all',
+  here: Here | null = null,
+  act?: string,
+  voice = true,
+) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
@@ -47,7 +55,8 @@ export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: Ch
     ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, faces: s.facing, ...(isSurfSpot(s) ? {} : { surf: false }), mode }))
     : [];
   if (here) list.push({ ...here, here: true });
-  const body = { kind: 'expo', token, spots: list, act };
+  // voice false: the server sends these with the normal iPhone sound instead of the spoken clips.
+  const body = { kind: 'expo', token, spots: list, act, ...(voice ? {} : { voice: false }) };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -20,8 +20,21 @@ export type AlertSettings = { enabled: boolean; activities: ActivityId[] };
 
 export const DefaultAlerts: AlertSettings = { enabled: false, activities: [] };
 
-/** What the alert check needs from the saved settings. */
-export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[] };
+/** What the alert check needs from the saved settings. voiceAlerts false plays the normal iPhone sound. */
+export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean };
+
+/**
+ * Spoken sounds bundled with the app (app.json, expo-notifications "sounds"): each says the activity's
+ * Favorable phrase, like "Lines in!" or "Surf's up!". The server uses the same file names for its alerts.
+ */
+const FavSound: Record<ActivityId, string> = {
+  fishing: 'fav-fishing.wav',
+  boating: 'fav-boating.wav',
+  diving: 'fav-diving.wav',
+  paddling: 'fav-paddle.wav',
+  surfing: 'fav-surf.wav',
+  sailing: 'fav-sail.wav',
+};
 
 const TaskName = 'saltcast-go-alerts';
 /** Keys of alerts already scheduled, with the time each one fires, so the same window isn't announced twice. */
@@ -134,6 +147,7 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
             title: `Favorable for ${activity.name.toLowerCase()} at ${spot.name}`,
             body: `${dayLabel(w.start, forecast.utcOffset, at)} ${clock(w.start, forecast.utcOffset)} to ${clock(w.end, forecast.utcOffset)}. Tap for the details.`,
             data: { spotId: spot.id, activityId },
+            sound: input.voiceAlerts === false ? 'default' : FavSound[activityId] ?? 'default',
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
         });
@@ -178,6 +192,7 @@ if (Platform.OS !== 'web') {
         alerts: s.alerts ?? DefaultAlerts,
         favorites: Array.isArray(s.favorites) ? s.favorites : [],
         customSpots: Array.isArray(s.customSpots) ? s.customSpots : [],
+        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false,
       });
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
