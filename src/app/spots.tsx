@@ -373,7 +373,7 @@ function LocalAlerts() {
   );
 }
 
-/** Spoken alert sounds: "Lines in!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. */
+/** Spoken alert sounds: "Fish on!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. */
 function VoiceAlerts() {
   const { voiceAlerts, setVoiceAlerts } = useSettings();
   return (
@@ -383,7 +383,7 @@ function VoiceAlerts() {
           <ThemedText type="smallBold">Spoken alert sounds</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {voiceAlerts
-              ? 'Alerts say what\'s up, like "Lines in!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
+              ? 'Alerts say what\'s up, like "Fish on!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
               : 'Off. Alerts play the normal iPhone sound.'}
           </ThemedText>
         </View>
