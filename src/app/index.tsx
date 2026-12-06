@@ -17,7 +17,7 @@ import { hourKind, SkyIcon } from '@/components/sky-icon';
 import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
-import { getSpot } from '@/data/spots';
+import { getSpot, notSurfSpot } from '@/data/spots';
 import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
 import { findBestWindows } from '@/lib/best-times';
@@ -28,6 +28,7 @@ import { clock, compass, height, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
+import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 
@@ -47,6 +48,8 @@ export default function TodayScreen() {
   const index = forecast ? currentHourIndex(forecast, now) : 0;
   const hour = forecast?.hours[index];
   const rating = hour ? rateHour(hour, activity, spot) : undefined;
+  // Surfing at a town with no surf break: no rating, a note and the closest surf spot instead.
+  const noSurf = notSurfSpot(activityId, spot);
   const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now) : [];
 
@@ -117,24 +120,33 @@ export default function TodayScreen() {
                 {spot.name}
               </ThemedText>
               <View style={styles.verdictSide}>
-                <VerdictPill verdict={rating.verdict} large />
-                <ScorePill verdict={rating.verdict} score={rating.shown} />
+                {noSurf ? (
+                  <NoSurfPill large />
+                ) : (
+                  <>
+                    <VerdictPill verdict={rating.verdict} large />
+                    <ScorePill verdict={rating.verdict} score={rating.shown} />
+                  </>
+                )}
               </View>
             </View>
             <ThemedText type="small" themeColor="textSecondary">
               {activity.name} right now · {spot.region}
               {water !== 'near' ? ` · ${WaterLabels[water].label}` : ''}
             </ThemedText>
+            {noSurf ? <NoSurfNote spot={spot} /> : null}
+            {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />
               <ThemedText style={{ flexShrink: 1 }}>{nowLine(hour, rating.reasons)}</ThemedText>
             </View>
-            {rating.warning ? (
+            )}
+            {!noSurf && rating.warning ? (
               <View style={styles.rainWarn}>
                 <ThemedText style={styles.rainWarnText}>{rating.warning}</ThemedText>
               </View>
             ) : null}
-            {days[0]?.trend ? (
+            {!noSurf && days[0]?.trend ? (
               <View style={styles.nowLine}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.todayTag}>
                   TODAY
@@ -147,7 +159,7 @@ export default function TodayScreen() {
                 No connection. Showing the forecast saved at {clock(forecast.fetchedAt, forecast.utcOffset)}. Pull down to try again.
               </ThemedText>
             ) : null}
-            {nextBest ? (
+            {noSurf ? null : nextBest ? (
               <Pressable onPress={() => router.navigate('/best-times')} style={styles.nextBest}>
                 <Icon name="clock" size={14} />
                 <ThemedText type="small">
@@ -159,6 +171,7 @@ export default function TodayScreen() {
                 No good daylight window in the next 72 hours.
               </ThemedText>
             )}
+            {noSurf ? null : (
             <Pressable
               onPress={() => {
                 const near = nearestArea(spot.lat, spot.lon);
@@ -176,6 +189,7 @@ export default function TodayScreen() {
                 Share
               </ThemedText>
             </Pressable>
+            )}
           </Card>
 
           <LightningBanner spot={spot} onRadar={() => router.navigate({ pathname: '/radar', params: { show: 'radar', at: String(Date.now()) } })} />
@@ -190,6 +204,8 @@ export default function TodayScreen() {
           <BuoyCard spot={spot} water={water} units={units} />
           <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
 
+          {noSurf ? null : (
+          <>
           <ThemedText type="smallBold">Next 72 hours</ThemedText>
           <HourlyStrip
             hours={forecast.hours.slice(index, index + 72)}
@@ -201,6 +217,8 @@ export default function TodayScreen() {
             selected={sel}
             onSelect={setSel}
           />
+          </>
+          )}
 
           <ForecastCharts
             hours={forecast.hours.slice(index, index + 72)}
@@ -213,6 +231,8 @@ export default function TodayScreen() {
             onSel={setSel}
           />
 
+          {noSurf ? null : (
+          <>
           <ThemedText type="smallBold">
             {days.length}-day forecast for {activity.name.toLowerCase()}
             <ThemedText type="small" themeColor="textSecondary">
@@ -230,6 +250,8 @@ export default function TodayScreen() {
             spot={spot}
             activityInfo={activity}
           />
+          </>
+          )}
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.updated}>
             Updated {clock(forecast.fetchedAt, forecast.utcOffset)}. Data from Open-Meteo and NOAA.

@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { getActivity, type ActivityId } from '@/data/activities';
-import { getSpot, setCustomSpots, type Spot } from '@/data/spots';
+import { getSpot, notSurfSpot, setCustomSpots, type Spot } from '@/data/spots';
 import { findBestWindows } from '@/lib/best-times';
 import { fetchForecast } from '@/lib/forecast';
 import { clock, dayLabel } from '@/lib/format';
@@ -108,6 +108,7 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
       continue;
     }
     for (const activityId of alerts.activities) {
+      if (notSurfSpot(activityId, spot)) continue; // no surf alerts where there's no surf break
       const activity = getActivity(activityId);
       const windows = findBestWindows(forecast, activity, spot, now, 8).filter(
         (w) => w.verdict === 'go' && w.end > now,

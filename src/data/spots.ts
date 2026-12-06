@@ -105,6 +105,53 @@ export const Spots: Spot[] = [
 
 export const DefaultSpotId = 'cocoa-beach';
 
+/**
+ * Spots with no known surf break: surfing isn't rated there ("Not a surf spot"), they stay off the map's surf
+ * pins and get no surf alerts. Same list as the website: the Keys (the reef stops the swell), Boca Grande and
+ * Cedar Key (Big Bend, no surf).
+ */
+const NoSurfIds = new Set(['key-largo', 'islamorada', 'marathon', 'key-west', 'boca-grande', 'cedar-key']);
+
+/** Same rule as the website's surfGuess(): where a searched place can be rated for surf. */
+function surfGuess(lat: number, lon: number) {
+  if (lat < 25.35) return false; // Florida Keys
+  if (lat < 25.9 && lon < -80.9) return false; // Florida Bay, the Everglades, Ten Thousand Islands
+  if (lat < 25.6 && lon > -80.9) return false; // south Biscayne Bay (Homestead, Cutler Bay)
+  if (lat >= 28 && lon < -82.4 && lon >= -84.7) return false; // Big Bend, Dunedin to Carrabelle
+  if (lat > 29.69 && lon > -85.1 && lon < -84.7) return false; // Apalachicola Bay, behind St. George Island
+  if (lat >= 27.55 && lat <= 28.05 && lon > -82.72 && lon < -82.3) return false; // inside Tampa Bay
+  if (lat >= 26.5 && lat <= 27.05 && lon > -82.27 && lon < -81.6) return false; // Charlotte Harbor, Fort Myers, Pine Island
+  return true;
+}
+
+/** True when surfing can be rated at this spot. Searched places use the place itself (kept as the Inshore point). */
+export function isSurfSpot(spot: Spot): boolean {
+  if (!spot.custom) return !NoSurfIds.has(spot.id);
+  const p = spot.inshore ?? spot;
+  return surfGuess(p.lat, p.lon);
+}
+
+/** True when the activity is surfing and the spot isn't a surf spot. */
+export const notSurfSpot = (activityId: string, spot: Spot) => activityId === 'surfing' && !isSurfSpot(spot);
+
+/** The closest surf spot we rate, as the crow flies. From the Keys it points up to the Atlantic side (the drive is US-1). */
+export function nearestSurfSpot(spot: Spot): { spot: Spot; miles: number } | undefined {
+  const r = Math.PI / 180;
+  const p = spot.inshore ?? spot;
+  let best: Spot | undefined;
+  let bd = Infinity;
+  for (const s of Spots) {
+    if (!isSurfSpot(s) || (spot.region === 'Keys' && s.region !== 'Atlantic')) continue;
+    const x = Math.sin(((s.lat - p.lat) * r) / 2) ** 2 + Math.cos(p.lat * r) * Math.cos(s.lat * r) * Math.sin(((s.lon - p.lon) * r) / 2) ** 2;
+    const d = 2 * 3959 * Math.asin(Math.sqrt(x));
+    if (d < bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  return best ? { spot: best, miles: Math.max(5, Math.round(bd / 5) * 5) } : undefined;
+}
+
 /** Places the user found with search. Kept in sync by the settings provider. */
 let customSpots: Spot[] = [];
 
