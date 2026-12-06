@@ -58,6 +58,7 @@
             "./assets/sounds/fav-paddle.wav",
             "./assets/sounds/fav-surf.wav",
             "./assets/sounds/fav-sail.wav",
+            "./assets/sounds/worse-boating.wav",
             "./assets/sounds/wx-change.wav",
             "./assets/sounds/wx-warning.wav"
           ]
