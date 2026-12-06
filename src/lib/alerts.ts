@@ -26,7 +26,7 @@ export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpo
 
 /**
  * Spoken sounds bundled with the app (app.json, expo-notifications "sounds"): each says the activity's
- * Favorable phrase, like "Fish on!" or "Surf's up!". The server uses the same file names for its alerts.
+ * Favorable phrase, like "Lines in!" or "Surf's up!". The server uses the same file names for its alerts.
  */
 const FavSound: Record<ActivityId, string> = {
   fishing: 'fav-fishing.wav',
@@ -36,8 +36,8 @@ const FavSound: Record<ActivityId, string> = {
   surfing: 'fav-surf.wav',
   sailing: 'fav-sail.wav',
 };
-/** "Lines in!": the day's best bite (moving tide, Favorable) is starting. Turning Favorable says "Fish on!" (fav-fishing.wav). */
-const LinesInSound = 'lines-in.wav';
+/** "Fish on!": the day's best bite (moving tide, Favorable) is starting. A separate alert from "Lines in!". */
+const FishOnSound = 'fish-on.wav';
 const BiteIdPrefix = 'bite-';
 
 const TaskName = 'saltcast-go-alerts';
@@ -159,7 +159,7 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
       }
     }
 
-    // Lines in!: when the day's best moving-tide stretch (Best fishing times) is Favorable, an alert as it starts.
+    // Fish on!: when the day's best moving-tide stretch (Best fishing times) is Favorable, an alert as it starts.
     if (alerts.activities.includes('fishing')) {
       for (const day of tideFishing(forecast, spot, now)) {
         const s = day.stretches.find((x) => x.best && x.verdict === 'go');
@@ -170,10 +170,10 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${BiteIdPrefix}${key}`,
           content: {
-            title: `Lines in! Best bite at ${spot.name}`,
+            title: `Fish on! Best bite at ${spot.name}`,
             body: `${s.prime ? s.prime + ', ' : ''}${s.direction.toLowerCase()} tide until ${clock(s.end, forecast.utcOffset)}. Conditions are Favorable. Check conditions before you head out.`,
             data: { spotId: spot.id, activityId: 'fishing' },
-            sound: input.voiceAlerts === false ? 'default' : LinesInSound,
+            sound: input.voiceAlerts === false ? 'default' : FishOnSound,
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
         });
