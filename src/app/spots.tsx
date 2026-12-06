@@ -683,7 +683,7 @@ export default function SpotsScreen() {
           <Icon name="chevron.right" size={14} />
         </Pressable>
         <ThemedText type="small" themeColor="textSecondary">
-          Weather and marine data by Open-Meteo.com (CC BY 4.0). Tide predictions from NOAA CO-OPS.
+          Weather and marine data by Open-Meteo.com (CC BY 4.0). Tide predictions from NOAA CO-OPS. Alert voice made with the Piper LibriTTS voice model, trained on LibriTTS (Zen et al., CC BY 4.0).
         </ThemedText>
       </Card>
     </Screen>
