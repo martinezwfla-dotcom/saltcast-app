@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import type { Spot } from '@/data/spots';
+import { isSurfSpot, type Spot } from '@/data/spots';
 
 /**
  * Weather change alerts. Unlike the Favorable alerts, these come from the Saltcast server:
@@ -42,8 +42,9 @@ export type Here = { name: string; lat: number; lon: number };
 export async function syncChangeAlerts(enabled: boolean, spots: Spot[], mode: ChangeAlertMode = 'all', here: Here | null = null, act?: string) {
   const token = await pushToken();
   if (!token) return false;
-  const list: { name: string; lat: number; lon: number; faces?: number; mode?: ChangeAlertMode; here?: boolean }[] = enabled
-    ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, faces: s.facing, mode }))
+  // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
+  const list: { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ChangeAlertMode; here?: boolean }[] = enabled
+    ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, faces: s.facing, ...(isSurfSpot(s) ? {} : { surf: false }), mode }))
     : [];
   if (here) list.push({ ...here, here: true });
   const body = { kind: 'expo', token, spots: list, act };

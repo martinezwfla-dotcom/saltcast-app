@@ -16,7 +16,7 @@ import { requestAlertPermission } from '@/lib/alerts';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { fetchNowRatings, type NowRating } from '@/lib/spot-ratings';
-import { makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
+import { isSurfSpot, makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
 import { useSettings } from '@/state/settings';
 
@@ -514,7 +514,7 @@ function MapSection({ spots }: { spots: Spot[] }) {
 }
 
 export default function SpotsScreen() {
-  const { favorites, customSpots, spotId, hidden, showSpot } = useSettings();
+  const { favorites, customSpots, spotId, hidden, showSpot, activityId } = useSettings();
   const [editing, setEditing] = useState(false);
   const removed = Spots.filter((s) => hidden.includes(s.id));
   const allSpots = [...Spots, ...customSpots];
@@ -562,7 +562,14 @@ export default function SpotsScreen() {
       />
 
 
-      {view === 'map' ? <MapSection spots={mapSpots} /> : null}
+      {view === 'map' ? (
+        <MapSection spots={activityId === 'surfing' ? mapSpots.filter(isSurfSpot) : mapSpots} />
+      ) : null}
+      {view === 'map' && activityId === 'surfing' && mapSpots.some((s) => !isSurfSpot(s)) ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Not surf spots, so not on the surf map: {mapSpots.filter((s) => !isSurfSpot(s)).map((s) => s.name).join(', ')}.
+        </ThemedText>
+      ) : null}
 
       {view === 'list' && recent ? (
         <>

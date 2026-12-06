@@ -6,7 +6,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ActivityPicker, Card, Disclaimer, Header, Icon, Screen, VerdictColor, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
-import { getSpot } from '@/data/spots';
+import { getSpot, notSurfSpot } from '@/data/spots';
+import { NoSurfNote } from '@/components/no-surf';
 import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
 import { findBestWindows } from '@/lib/best-times';
@@ -35,6 +36,11 @@ export default function BestTimesScreen() {
       {!forecast ? (
         <Card style={styles.center}>
           {error ? <ThemedText>Couldn&apos;t load the forecast. Pull down to try again.</ThemedText> : <ActivityIndicator color={Colors.dark.accent} />}
+        </Card>
+      ) : notSurfSpot(activityId, spot) ? (
+        <Card>
+          <ThemedText style={styles.title}>Not a surf spot</ThemedText>
+          <NoSurfNote spot={spot} />
         </Card>
       ) : windows.length === 0 ? (
         <Card>
