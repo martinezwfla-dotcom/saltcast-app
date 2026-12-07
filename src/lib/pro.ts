@@ -42,9 +42,11 @@ export type PlanLimits = {
   bestHours: number;
   /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
   ratingAlertSpots: number;
+  /** New Salt Social posts a week. Reading, replies and likes are never limited. */
+  socialPostsPerWeek: number;
 };
-export const FreeLimits: PlanLimits = { forecastDays: 5, bestHours: 72, ratingAlertSpots: 1 };
-export const LocalLimits: PlanLimits = { forecastDays: 14, bestHours: 7 * 24, ratingAlertSpots: Infinity };
+export const FreeLimits: PlanLimits = { forecastDays: 5, bestHours: 72, ratingAlertSpots: 1, socialPostsPerWeek: 3 };
+export const LocalLimits: PlanLimits = { forecastDays: 14, bestHours: 7 * 24, ratingAlertSpots: Infinity, socialPostsPerWeek: Infinity };
 
 export function limitsFor(isPro: boolean): PlanLimits {
   return isPro ? LocalLimits : FreeLimits;
@@ -74,6 +76,12 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     title: 'Alerts for all your spots',
     text: 'Favorable, improving and worsening alerts for every favorite. Free alerts cover 1 favorite plus where you are. Warnings always come for every spot.',
     icon: 'bell.fill',
+    ready: true,
+  },
+  {
+    title: 'Unlimited Salt Social',
+    text: 'Post as often as you like. Free accounts can read, reply and like everything, and make 3 posts a week.',
+    icon: 'bubble.left.and.bubble.right.fill',
     ready: true,
   },
   {

@@ -1,0 +1,711 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/ui';
+import { Colors, Spacing } from '@/constants/theme';
+import { PlanName } from '@/lib/pro';
+import {
+  addReply,
+  ago,
+  AllBoards,
+  ban,
+  block,
+  boardName,
+  Boards,
+  closeReport,
+  createPost,
+  deleteAccount,
+  deleteItem,
+  loadBlocked,
+  loadPost,
+  loadReports,
+  nice,
+  placeName,
+  postsThisWeek,
+  report,
+  RulesText,
+  saveProfile,
+  sendSignInEmail,
+  setLike,
+  unblock,
+  unhide,
+  verifyCode,
+  type BoardId,
+  type Post,
+  type Reply,
+  type Report,
+} from '@/lib/social';
+import { usePro } from '@/state/pro';
+import { useSocial } from '@/state/social';
+
+import { Avatar, Btn, Chip, ErrorText, Field, isTown, Label, Rules, TownInput } from './bits';
+
+const C = Colors.dark;
+const msg = (e: unknown) => nice((e as Error)?.message ?? String(e));
+
+/* ------------------------------------------------------------------ Sign in */
+
+export function SignInBody({ startError }: { startError?: string | null }) {
+  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'email' | 'sent'>('email');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(startError ?? null);
+
+  const send = async () => {
+    const e = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(e)) return setErr('Please enter your email.');
+    setBusy(true);
+    setErr(null);
+    try {
+      await sendSignInEmail(e);
+      setStep('sent');
+    } catch (x) {
+      setErr(msg(x));
+    }
+    setBusy(false);
+  };
+
+  const verify = async (c: string) => {
+    if (c.length !== 6) return setErr('Enter the 6 numbers from the email.');
+    setBusy(true);
+    setErr(null);
+    try {
+      await verifyCode(email.trim(), c);
+      // The screen closes this sheet when the session arrives.
+    } catch (x) {
+      setErr(msg(x));
+    }
+    setBusy(false);
+  };
+
+  if (step === 'sent') {
+    return (
+      <View>
+        <ThemedText>
+          We sent a sign-in email to <ThemedText style={{ fontWeight: 700 }}>{email.trim()}</ThemedText>.
+        </ThemedText>
+        <ThemedText style={{ marginTop: Spacing.two }}>Open it on this iPhone and tap the link. Saltcast opens, signed in.</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+          It can take a minute. Check spam too. If the email shows a 6-digit code instead, type it here:
+        </ThemedText>
+        <Label>Code</Label>
+        <Field
+          value={code}
+          onChangeText={(t) => {
+            const d = t.replace(/\D/g, '').slice(0, 6);
+            setCode(d);
+            if (d.length === 6) verify(d);
+          }}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          placeholder="123456"
+          maxLength={6}
+        />
+        <ErrorText text={err} />
+        <View style={st.actions}>
+          <Btn title="Sign in" onPress={() => verify(code)} busy={busy} />
+          <Btn title="Send a new email" kind="link" onPress={() => send()} />
+          <Btn title="Use a different email" kind="link" onPress={() => setStep('email')} />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View>
+      <ThemedText>Sign in to post, reply and like. No password: we email you a link.</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+        Same account as Salt Social on saltcastflorida.com.
+      </ThemedText>
+      <Label>Email</Label>
+      <Field
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        placeholder="you@example.com"
+        returnKeyType="send"
+        onSubmitEditing={send}
+      />
+      <ErrorText text={err} />
+      <View style={st.actions}>
+        <Btn title="Email me a sign-in link" onPress={send} busy={busy} icon="envelope.fill" />
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ Profile */
+
+export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onSaved: () => void; onReports: () => void }) {
+  const { profile, setProfile, email, signOut } = useSocial();
+  const [name, setName] = useState(profile?.display_name ?? '');
+  const [town, setTown] = useState(profile?.home_spot ?? '');
+  const [follows, setFollows] = useState<BoardId[]>(profile?.follows?.length ? profile.follows : AllBoards);
+  const [agree, setAgree] = useState(!first);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{ id: string; name: string }[] | null>(null);
+
+  useEffect(() => {
+    if (!first) loadBlocked().then(setBlocked).catch(() => setBlocked([]));
+  }, [first]);
+
+  const toggle = (b: BoardId) => setFollows((f) => (f.includes(b) ? f.filter((x) => x !== b) : [...f, b]));
+
+  const save = async () => {
+    const n = name.trim();
+    if (n.length < 2 || n.length > 30) return setErr('Your name needs 2 to 30 letters.');
+    if (!follows.length) return setErr('Pick at least one board to follow.');
+    if (first && !agree) return setErr('Please agree to the community rules.');
+    let home: string | null = null;
+    if (town.trim()) {
+      home = await isTown(town);
+      if (!home) return setErr('Pick your home town from the list.');
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      setProfile(await saveProfile({ display_name: n, home_spot: home, follows }, first));
+      onSaved();
+    } catch (x) {
+      setErr(msg(x));
+    }
+    setBusy(false);
+  };
+
+  const confirmDelete = () =>
+    Alert.alert(
+      'Delete your account?',
+      'This deletes your Salt Social account, profile, posts and replies for good. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteAccount();
+              setProfile(null);
+              Alert.alert('Account deleted', 'Your Salt Social account and everything you posted are gone.');
+              onSaved();
+            } catch (x) {
+              Alert.alert("Couldn't delete", msg(x));
+            }
+          },
+        },
+      ],
+    );
+
+  return (
+    <View>
+      {first ? <ThemedText>Make your profile. Your name shows on your posts.</ThemedText> : null}
+      <Label>Your name</Label>
+      <Field value={name} onChangeText={setName} placeholder="Captain Tom" maxLength={30} autoCorrect={false} />
+      <Label>Home town (optional)</Label>
+      <TownInput value={town} onChange={setTown} />
+      <Label>Boards you follow</Label>
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginBottom: 6 }}>
+        Your feed shows these. You can still open any board.
+      </ThemedText>
+      <View style={st.wrap}>
+        {Boards.map((b) => (
+          <Chip key={b.id} label={b.name} icon={b.icon} on={follows.includes(b.id)} onPress={() => toggle(b.id)} />
+        ))}
+      </View>
+      {first ? (
+        <>
+          <Rules items={RulesText} />
+          <Pressable onPress={() => setAgree(!agree)} style={st.agree} accessibilityRole="switch" accessibilityState={{ checked: agree }}>
+            <Switch value={agree} onValueChange={setAgree} trackColor={{ true: C.accent }} />
+            <ThemedText style={{ flex: 1, fontWeight: 600 }}>I agree to the community rules</ThemedText>
+          </Pressable>
+        </>
+      ) : null}
+      <ErrorText text={err} />
+      <View style={st.actions}>
+        <Btn title={first ? 'Join Salt Social' : 'Save'} onPress={save} busy={busy} />
+      </View>
+
+      {!first ? (
+        <View style={st.section}>
+          <ThemedText style={st.h}>Account</ThemedText>
+          {email ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Signed in as {email}
+            </ThemedText>
+          ) : null}
+          {profile?.is_admin ? <Btn title="Open reports (admin)" kind="ghost" icon="flag.fill" onPress={onReports} /> : null}
+          <ThemedText style={[st.h, { marginTop: Spacing.three }]}>People you blocked</ThemedText>
+          {blocked === null ? (
+            <ActivityIndicator color={C.accent} />
+          ) : blocked.length ? (
+            blocked.map((b) => (
+              <View key={b.id} style={st.row}>
+                <ThemedText style={{ flex: 1 }}>{b.name}</ThemedText>
+                <Btn
+                  title="Unblock"
+                  kind="link"
+                  onPress={async () => {
+                    await unblock(b.id).catch(() => {});
+                    setBlocked((l) => (l ?? []).filter((x) => x.id !== b.id));
+                  }}
+                />
+              </View>
+            ))
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              Nobody. Tap Block on a post to hide someone.
+            </ThemedText>
+          )}
+          <View style={[st.actions, { marginTop: Spacing.four }]}>
+            <Btn
+              title="Sign out"
+              kind="ghost"
+              onPress={async () => {
+                await signOut();
+                onSaved();
+              }}
+            />
+            <Btn title="Delete my account" kind="danger" onPress={confirmDelete} />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ New post */
+
+export function ComposeBody({
+  defaultBoard,
+  onPosted,
+  onUpgrade,
+}: {
+  defaultBoard: BoardId;
+  onPosted: (id: number) => void;
+  onUpgrade: () => void;
+}) {
+  const { profile } = useSocial();
+  const { limits } = usePro();
+  const [board, setBoard] = useState<BoardId>(defaultBoard);
+  const [town, setTown] = useState('');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [used, setUsed] = useState<number | null>(null);
+  const limited = Number.isFinite(limits.socialPostsPerWeek);
+
+  useEffect(() => {
+    if (limited) postsThisWeek().then(setUsed).catch(() => setUsed(0));
+  }, [limited]);
+  const left = limited && used !== null ? Math.max(0, limits.socialPostsPerWeek - used) : null;
+
+  const post = async () => {
+    if (title.trim().length < 3) return setErr('Give it a title (3 letters or more).');
+    if (!body.trim()) return setErr('Write something first.');
+    let place = '';
+    if (town.trim()) {
+      place = (await isTown(town)) ?? '';
+      if (!place) return setErr('Pick the town from the list, or leave Where empty.');
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      onPosted(await createPost({ activity: board, place, title, body }));
+    } catch (x) {
+      setErr(msg(x));
+    }
+    setBusy(false);
+  };
+
+  if (left === 0) {
+    return (
+      <View style={{ gap: Spacing.three }}>
+        <ThemedText>
+          You&apos;ve made {limits.socialPostsPerWeek} posts this week, the most on the free plan. You can still reply and like.
+        </ThemedText>
+        <ThemedText themeColor="textSecondary">{PlanName} members post as often as they like.</ThemedText>
+        <Btn title={`See ${PlanName}`} icon="star.fill" onPress={onUpgrade} />
+      </View>
+    );
+  }
+
+  return (
+    <View>
+      <Label>Board</Label>
+      <View style={st.wrap}>
+        {Boards.map((b) => (
+          <Chip key={b.id} label={b.name} icon={b.icon} on={board === b.id} onPress={() => setBoard(b.id)} />
+        ))}
+      </View>
+      <Label>Where (optional)</Label>
+      <TownInput value={town} onChange={setTown} placeholder={profile?.home_spot ? `e.g. ${placeName(profile.home_spot)}` : 'Type a Florida town'} />
+      <Label>Title</Label>
+      <Field value={title} onChangeText={setTitle} placeholder="Snook biting at the inlet" maxLength={120} />
+      <Label>Your post</Label>
+      <Field
+        value={body}
+        onChangeText={setBody}
+        multiline
+        maxLength={4000}
+        placeholder="Share a report or ask a question. What, where, when, and how it went."
+      />
+      {left !== null ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+          Free plan: {left} of {limits.socialPostsPerWeek} posts left this week. Replies are unlimited.
+        </ThemedText>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+        Keep it friendly and clean. Conditions posts are opinions, not safety advice.
+      </ThemedText>
+      <ErrorText text={err} />
+      <View style={st.actions}>
+        <Btn title="Post" onPress={post} busy={busy} icon="paperplane.fill" />
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ One post */
+
+const Reasons = ['Spam or selling', 'Rude, hateful or bullying', 'Adult content', 'Dangerous advice', 'Private info', 'Something else'];
+
+type Target = { kind: 'post' | 'reply'; id: number; author: string; name: string };
+
+export function PostBody({
+  id,
+  need,
+  onChanged,
+  onGone,
+}: {
+  id: number;
+  /** Runs `go` when signed in with a profile, else starts sign-in. */
+  need: (go: () => void) => void;
+  onChanged: () => void;
+  onGone: () => void;
+}) {
+  const { userId, profile } = useSocial();
+  const [data, setData] = useState<{ post: Post | null; replies: Reply[]; liked: boolean } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState<Target | null>(null);
+  const [reported, setReported] = useState<Target | null>(null);
+  const admin = !!profile?.is_admin;
+
+  const load = useCallback(async () => {
+    try {
+      setData(await loadPost(id));
+      setErr(null);
+    } catch (x) {
+      setErr(msg(x));
+    }
+  }, [id]);
+  useEffect(() => {
+    loadPost(id)
+      .then((d) => (setData(d), setErr(null)))
+      .catch((x) => setErr(msg(x)));
+  }, [id]);
+
+  if (reporting) {
+    return <ReportForm target={reporting} onCancel={() => setReporting(null)} onSent={() => (setReported(reporting), setReporting(null))} />;
+  }
+  if (reported) {
+    return (
+      <View style={{ gap: Spacing.three }}>
+        <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>Thanks for reporting.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Saltcast reviews every report and removes what breaks the rules. Posts reported by 3 people are hidden right away.
+        </ThemedText>
+        {reported.author !== userId ? (
+          <Btn
+            title={`Also block ${reported.name}`}
+            kind="ghost"
+            icon="hand.raised.fill"
+            onPress={async () => {
+              await block(reported.author).catch(() => {});
+              onChanged();
+              if (reported.kind === 'post') onGone();
+              else {
+                setReported(null);
+                load();
+              }
+            }}
+          />
+        ) : null}
+        <Btn title="Done" onPress={() => (setReported(null), load())} />
+      </View>
+    );
+  }
+
+  if (err) return <ErrorText text={err} />;
+  if (!data) return <ActivityIndicator color={C.accent} style={{ marginTop: Spacing.five }} />;
+  const p = data.post;
+  if (!p) return <ThemedText themeColor="textSecondary">This post was removed.</ThemedText>;
+  const mine = p.author === userId;
+
+  const doBlock = (author: string, name: string) =>
+    need(() =>
+      Alert.alert(`Block ${name}?`, "You won't see their posts or replies anymore. You can unblock them in your profile.", [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await block(author);
+              onChanged();
+              if (author === p.author) onGone();
+              else load();
+            } catch (x) {
+              Alert.alert("Couldn't block", msg(x));
+            }
+          },
+        },
+      ]),
+    );
+
+  const doDelete = (kind: 'post' | 'reply', rid: number) =>
+    Alert.alert(kind === 'post' ? 'Delete this post?' : 'Delete this reply?', 'This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteItem(kind, rid);
+            onChanged();
+            if (kind === 'post') onGone();
+            else load();
+          } catch (x) {
+            Alert.alert("Couldn't delete", msg(x));
+          }
+        },
+      },
+    ]);
+
+  const doBan = (author: string, name: string) =>
+    Alert.alert(`Ban ${name}?`, 'They can still read but can no longer post, reply or like.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Ban', style: 'destructive', onPress: () => ban(author).then(() => Alert.alert('Banned', `${name} can no longer post.`)).catch((x) => Alert.alert("Couldn't ban", msg(x))) },
+    ]);
+
+  const like = () =>
+    need(async () => {
+      const on = !data.liked;
+      setData({ ...data, liked: on, post: { ...p, like_count: p.like_count + (on ? 1 : -1) } });
+      try {
+        await setLike(p.id, on);
+        onChanged();
+      } catch {
+        load();
+      }
+    });
+
+  const send = () =>
+    need(async () => {
+      if (!reply.trim()) return;
+      setBusy(true);
+      try {
+        await addReply(p.id, reply);
+        setReply('');
+        onChanged();
+        await load();
+      } catch (x) {
+        Alert.alert("Couldn't send", msg(x));
+      }
+      setBusy(false);
+    });
+
+  return (
+    <View>
+      <View style={st.meta}>
+        <Avatar name={p.display_name} />
+        <ThemedText style={{ fontWeight: 700 }}>{p.display_name}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {ago(p.created_at)}
+        </ThemedText>
+      </View>
+      <View style={[st.meta, { marginTop: Spacing.two }]}>
+        <Tag text={boardName(p.activity)} />
+        {p.spot ? <Tag text={placeName(p.spot)} outline /> : null}
+      </View>
+      <ThemedText style={st.title}>{p.title}</ThemedText>
+      <ThemedText selectable>{p.body}</ThemedText>
+
+      <View style={st.tools}>
+        <Pressable onPress={like} style={st.likeBtn} accessibilityRole="button" accessibilityState={{ selected: data.liked }} accessibilityLabel="Like">
+          <Icon name={data.liked ? 'hand.thumbsup.fill' : 'hand.thumbsup'} size={18} color={data.liked ? C.accent : C.textSecondary} />
+          <ThemedText style={{ color: data.liked ? C.accent : C.textSecondary, fontWeight: 700 }}>{p.like_count}</ThemedText>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Btn title="Report" kind="link" onPress={() => need(() => setReporting({ kind: 'post', id: p.id, author: p.author, name: p.display_name }))} />
+        {!mine ? <Btn title="Block" kind="link" onPress={() => doBlock(p.author, p.display_name)} /> : null}
+        {mine || admin ? <Btn title="Delete" kind="linkDanger" onPress={() => doDelete('post', p.id)} /> : null}
+        {admin && !mine ? <Btn title="Ban" kind="linkDanger" onPress={() => doBan(p.author, p.display_name)} /> : null}
+      </View>
+
+      <ThemedText style={[st.h, { marginTop: Spacing.three }]}>
+        {data.replies.length ? `${data.replies.length} ${data.replies.length === 1 ? 'reply' : 'replies'}` : 'No replies yet'}
+      </ThemedText>
+      {data.replies.map((r) => {
+        const rn = r.profiles?.display_name ?? 'Someone';
+        const rMine = r.author === userId;
+        return (
+          <View key={r.id} style={st.reply}>
+            <View style={st.meta}>
+              <Avatar name={rn} size={26} />
+              <ThemedText style={{ fontWeight: 700 }}>{rn}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {ago(r.created_at)}
+              </ThemedText>
+            </View>
+            <ThemedText selectable style={{ marginTop: 4 }}>
+              {r.body}
+            </ThemedText>
+            <View style={[st.tools, { marginTop: 0 }]}>
+              <View style={{ flex: 1 }} />
+              <Btn title="Report" kind="link" onPress={() => need(() => setReporting({ kind: 'reply', id: r.id, author: r.author, name: rn }))} />
+              {!rMine ? <Btn title="Block" kind="link" onPress={() => doBlock(r.author, rn)} /> : null}
+              {rMine || admin ? <Btn title="Delete" kind="linkDanger" onPress={() => doDelete('reply', r.id)} /> : null}
+            </View>
+          </View>
+        );
+      })}
+
+      <Label>Reply</Label>
+      <Field value={reply} onChangeText={setReply} multiline maxLength={2000} placeholder={userId ? 'Write a reply' : 'Sign in to reply'} style={{ minHeight: 90 }} />
+      <View style={st.actions}>
+        <Btn title="Send reply" onPress={send} busy={busy} disabled={!!userId && !reply.trim()} icon="arrowshape.turn.up.left.fill" />
+      </View>
+    </View>
+  );
+}
+
+function ReportForm({ target, onCancel, onSent }: { target: Target; onCancel: () => void; onSent: () => void }) {
+  const [reason, setReason] = useState<string | null>(null);
+  const [more, setMore] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async () => {
+    if (!reason) return setErr('Pick a reason.');
+    setBusy(true);
+    try {
+      await report(target.kind, target.id, (reason + (more.trim() ? `: ${more.trim()}` : '')).slice(0, 300));
+      onSent();
+    } catch (x) {
+      setErr(msg(x));
+    }
+    setBusy(false);
+  };
+  return (
+    <View>
+      <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>Report this {target.kind === 'post' ? 'post' : 'reply'}</ThemedText>
+      <ThemedText themeColor="textSecondary" style={{ marginTop: 4 }}>
+        What&apos;s wrong with it?
+      </ThemedText>
+      <View style={[st.wrap, { marginTop: Spacing.three }]}>
+        {Reasons.map((r) => (
+          <Chip key={r} label={r} on={reason === r} onPress={() => setReason(r)} />
+        ))}
+      </View>
+      <Label>More details (optional)</Label>
+      <Field value={more} onChangeText={setMore} maxLength={250} placeholder="Anything we should know" />
+      <ErrorText text={err} />
+      <View style={st.actions}>
+        <Btn title="Send report" onPress={send} busy={busy} icon="flag.fill" />
+        <Btn title="Cancel" kind="link" onPress={onCancel} />
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ Admin reports */
+
+export function ReportsBody({ onChanged }: { onChanged: () => void }) {
+  const [list, setList] = useState<Report[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => {
+    loadReports()
+      .then((l) => (setList(l), setErr(null)))
+      .catch((x) => setErr(msg(x)));
+  }, []);
+  useEffect(load, [load]);
+
+  if (err) return <ErrorText text={err} />;
+  if (!list) return <ActivityIndicator color={C.accent} />;
+  if (!list.length) return <ThemedText themeColor="textSecondary">No open reports. All clear.</ThemedText>;
+
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {list.map((r) => {
+        const kind: 'post' | 'reply' = r.reply_id ? 'reply' : 'post';
+        const item = kind === 'post' ? r.posts : r.replies;
+        const text = r.posts ? `${r.posts.title}\n${r.posts.body}` : (r.replies?.body ?? '(already deleted)');
+        const done = async (remove: boolean) => {
+          try {
+            if (item) {
+              if (remove) await deleteItem(kind, item.id);
+              else if (item.hidden) await unhide(kind, item.id);
+            }
+            await closeReport(r.id);
+            onChanged();
+            load();
+          } catch (x) {
+            Alert.alert("Couldn't update", msg(x));
+          }
+        };
+        return (
+          <View key={r.id} style={st.reply}>
+            <ThemedText type="smallBold" style={{ color: C.maybe }}>
+              {r.reason} · {ago(r.created_at)}
+              {item?.hidden ? ' · hidden' : ''}
+            </ThemedText>
+            <ThemedText numberOfLines={5} style={{ marginTop: 4 }}>
+              {text}
+            </ThemedText>
+            <View style={st.actions}>
+              <Btn small title="Keep" kind="ghost" onPress={() => done(false)} />
+              <Btn small title="Remove" kind="danger" onPress={() => done(true)} />
+              {item ? <Btn small title="Ban author" kind="danger" onPress={() => ban(item.author).then(() => Alert.alert('Banned')).catch((x) => Alert.alert("Couldn't ban", msg(x)))} /> : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Tag({ text, outline }: { text: string; outline?: boolean }) {
+  return (
+    <View style={[st.tag, outline && st.tagOutline]}>
+      <ThemedText type="small" style={{ fontWeight: 600, color: outline ? C.textSecondary : C.text }}>
+        {text}
+      </ThemedText>
+    </View>
+  );
+}
+
+export const st = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  agree: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
+  section: { marginTop: Spacing.five, paddingTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, gap: Spacing.two },
+  h: { fontWeight: 700, fontSize: 17 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  title: { fontSize: 20, lineHeight: 26, fontWeight: 800, marginTop: Spacing.three, marginBottom: Spacing.two },
+  tools: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: Spacing.three },
+  likeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 12 },
+  reply: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingVertical: Spacing.two },
+  tag: { backgroundColor: C.backgroundSelected, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 1 },
+  tagOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.border },
+});
