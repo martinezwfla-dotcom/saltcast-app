@@ -261,18 +261,35 @@ async function fetchTides(spot: Spot): Promise<{ tides: TideEvent[]; station: { 
   return { tides: await fetchStationTides(backup.id), station: backup };
 }
 
-/** Asks for 10 days; if the marine service won't give that many, 8; offshore falls back to the automatic time zone. */
+/** Tries a fetch with fewer days each time the service refuses. */
+async function firstOk<T>(days: number[], get: (d: number) => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (const d of days) {
+    try {
+      return await get(d);
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
+/**
+ * Asks for 14 days (Saltcast Local shows them all; the free plan shows 5). Weather and waves step down
+ * separately (14, 10, 8) so a shorter wave forecast doesn't cut the wind days. Offshore falls back to the
+ * automatic time zone.
+ */
 async function fetchWeatherAndMarine(spot: Spot, water: Water) {
   const p = forecastPoint(spot, water);
-  const tries: [Point, number][] = [
-    [p, 10],
-    [p, 8],
-  ];
-  if (p.timezone !== 'auto') tries.push([{ ...p, timezone: 'auto' }, 8]);
+  const points: Point[] = [p];
+  if (p.timezone !== 'auto') points.push({ ...p, timezone: 'auto' });
   let last: unknown;
-  for (const [point, days] of tries) {
+  for (const point of points) {
     try {
-      return await Promise.all([fetchWeather(point, days), fetchMarine(point, days)]);
+      return await Promise.all([
+        firstOk([14, 10, 8], (d) => fetchWeather(point, d)),
+        firstOk([14, 10, 8], (d) => fetchMarine(point, d)),
+      ]);
     } catch (e) {
       last = e;
     }

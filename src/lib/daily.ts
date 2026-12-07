@@ -3,6 +3,9 @@ import type { Spot } from '@/data/spots';
 import { effectiveCloud, isWetHour, type Forecast, type HourForecast } from '@/lib/forecast';
 import { rateHour, verdictRank, type HourVerdict, type Verdict } from '@/lib/verdict';
 
+/** Days from this one on (today is day 1) are an outlook: wind and rain only, no rating. */
+export const OutlookFromDay = 11;
+
 export type DaySummary = {
   /** Start of the day's first forecast hour. */
   time: number;
@@ -23,6 +26,11 @@ export type DaySummary = {
   storm: boolean;
   /** Reasons from the hour that set the day's rating, worst first. Used to explain the rating. */
   reasons: string[];
+  /**
+   * Days 11 to 14 (and later days with no wave forecast): wind, rain and temperature only, no rating,
+   * because the rating needs seas and the long-range models are rough that far out.
+   */
+  outlook?: boolean;
   /** The best daylight hour for the activity. */
   best?: { hour: HourForecast; rating: HourVerdict };
   /**
@@ -106,6 +114,14 @@ function worstReasons(rated: { rating: HourVerdict }[], verdict: Verdict) {
 
 /** Groups the forecast into the spot's local days, starting with today. */
 export function summarizeDays(forecast: Forecast, activity: Activity, spot: Spot, now: number, days = 10): DaySummary[] {
+  return rateDays(forecast, activity, spot, now, days).map((d, i) => {
+    const noSeas = i >= 7 && d.waveMax == null;
+    if (i + 1 < OutlookFromDay && !noSeas) return d;
+    return { ...d, outlook: true, verdict: undefined, window: undefined, best: undefined, trend: undefined, reasons: [] };
+  });
+}
+
+function rateDays(forecast: Forecast, activity: Activity, spot: Spot, now: number, days: number): DaySummary[] {
   const dayOf = (t: number) => Math.floor((t + forecast.utcOffset * 1000) / 86400000);
   const today = dayOf(now);
   const groups = new Map<number, HourForecast[]>();

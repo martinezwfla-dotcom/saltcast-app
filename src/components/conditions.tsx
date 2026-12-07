@@ -273,6 +273,9 @@ export function DailyForecast({
   const whys = explainDays(days, activity, units, water, utcOffset, now);
   const [open, setOpen] = useState<number | null>(null);
   const tappable = !!(forecast && spot && activityInfo);
+  // Outlook days (11 to 14) have no rating, so no hour-by-hour details; they're always at the end.
+  const firstOutlook = days.findIndex((d) => d.outlook);
+  const rated = firstOutlook < 0 ? days.length : firstOutlook;
   return (
     <Card style={styles.daily}>
       {days.map((d, i) => {
@@ -280,14 +283,15 @@ export function DailyForecast({
           d.windMin != null && d.windMax != null && Math.round(d.windMin) !== Math.round(d.windMax)
             ? `${windSpeed(d.windMin, units).split(' ')[0]} to ${windSpeed(d.windMax, units)}`
             : windSpeed(d.windMax, units);
-        const why = whys[i];
+        const why = d.outlook ? undefined : whys[i];
+        const canOpen = tappable && i < rated;
         return (
           <Pressable
             key={d.time}
-            disabled={!tappable}
+            disabled={!canOpen}
             onPress={() => setOpen(i)}
-            accessibilityRole={tappable ? 'button' : undefined}
-            accessibilityHint={tappable ? 'Opens hour-by-hour details for this day' : undefined}
+            accessibilityRole={canOpen ? 'button' : undefined}
+            accessibilityHint={canOpen ? 'Opens hour-by-hour details for this day' : undefined}
             style={({ pressed }) => [styles.dayBlock, i > 0 && styles.dayDivider, pressed && styles.dayPressed]}>
             <View style={styles.dayRow}>
               <View style={styles.dayName}>
@@ -302,7 +306,11 @@ export function DailyForecast({
                 </ThemedText>
               </View>
               <View style={styles.dayMiddle}>
-                {d.trend ? (
+                {d.outlook ? (
+                  <ThemedText type="smallBold" themeColor="textSecondary">
+                    Outlook
+                  </ThemedText>
+                ) : d.trend ? (
                   <View style={styles.dayVerdict}>
                     <VerdictPill verdict={d.trend[0].verdict} />
                     <TrendText steps={d.trend} utcOffset={utcOffset} afterPill />
@@ -331,9 +339,11 @@ export function DailyForecast({
                     Wind {compass(d.windDir)} {wind}
                   </ThemedText>
                 </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Seas to {height(d.waveMax, units)}
-                </ThemedText>
+                {d.outlook && d.waveMax == null ? null : (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Seas to {height(d.waveMax, units)}
+                  </ThemedText>
+                )}
                 <View style={styles.rain}>
                   <Icon name="drop.fill" size={11} color={C.accent} />
                   <ThemedText type="small" style={{ color: C.accent }}>
@@ -352,9 +362,9 @@ export function DailyForecast({
               <ThemedText type="small" themeColor="textSecondary" style={styles.dayWhy}>
                 {why.lead ? <ThemedText type="smallBold">{why.lead} </ThemedText> : null}
                 {why.text}
-                {tappable ? <ThemedText type="smallBold" style={{ color: C.accent }}> Details ›</ThemedText> : null}
+                {canOpen ? <ThemedText type="smallBold" style={{ color: C.accent }}> Details ›</ThemedText> : null}
               </ThemedText>
-            ) : tappable ? (
+            ) : canOpen ? (
               <ThemedText type="smallBold" style={{ color: C.accent }}>
                 Details ›
               </ThemedText>
@@ -365,8 +375,8 @@ export function DailyForecast({
       {tappable ? (
         <DayDetail
           index={open}
-          days={days}
-          whys={whys}
+          days={days.slice(0, rated)}
+          whys={whys.slice(0, rated)}
           forecast={forecast!}
           spot={spot!}
           activity={activityInfo!}

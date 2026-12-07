@@ -34,8 +34,48 @@ export const SalesOpen = Platform.OS === 'ios' && RevenueCatIosKey.length > 0;
 /** Last known subscription state, so the background alert check knows it without the network. */
 export const ProStorageKey = 'saltcast.pro.v1';
 
+/** Free vs Saltcast Local limits (user-approved 2026-12-07). Safety alerts are never limited. */
+export type PlanLimits = {
+  /** Days in the daily forecast. Days 11 to 14 are an "outlook" with no rating. */
+  forecastDays: number;
+  /** Hours ahead that Best times looks. */
+  bestHours: number;
+  /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
+  ratingAlertSpots: number;
+};
+export const FreeLimits: PlanLimits = { forecastDays: 5, bestHours: 72, ratingAlertSpots: 1 };
+export const LocalLimits: PlanLimits = { forecastDays: 14, bestHours: 7 * 24, ratingAlertSpots: Infinity };
+
+export function limitsFor(isPro: boolean): PlanLimits {
+  return isPro ? LocalLimits : FreeLimits;
+}
+
+/**
+ * Preview builds only (no store key yet): "Test as a free user" turns the preview off on this phone,
+ * so the free limits can be tried on TestFlight. Ignored once sales open.
+ */
+export const TestFreeKey = 'saltcast.pro.testfree.v1';
+
 /** What Pro adds. Shown on the paywall; the first ones are built, the rest are marked "coming". */
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
+  {
+    title: '14-day forecast',
+    text: 'Two weeks ahead instead of 5 days. Days 11 to 14 are an outlook for wind and rain.',
+    icon: 'calendar',
+    ready: true,
+  },
+  {
+    title: 'Best times for the week',
+    text: 'The best hours for the next 7 days instead of 72 hours.',
+    icon: 'clock.fill',
+    ready: true,
+  },
+  {
+    title: 'Alerts for all your spots',
+    text: 'Favorable, improving and worsening alerts for every favorite. Free alerts cover 1 favorite plus where you are. Warnings always come for every spot.',
+    icon: 'bell.fill',
+    ready: true,
+  },
   {
     title: 'Spoken alert sounds',
     text: 'Alerts say "Lines in!", "Surf\'s up!" or "Fish on!" so you know what\'s up without looking.',
@@ -63,8 +103,17 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
 ];
 
 /** True when this person has Pro right now (subscribed, in a free trial, or the pre-launch preview). */
-export function proActive(entitled: boolean): boolean {
-  return SalesOpen ? entitled : PreviewUntilLaunch;
+export function proActive(entitled: boolean, testFree = false): boolean {
+  return SalesOpen ? entitled : PreviewUntilLaunch && !testFree;
+}
+
+export async function loadTestFree(): Promise<boolean> {
+  if (SalesOpen) return false;
+  return (await AsyncStorage.getItem(TestFreeKey).catch(() => null)) === '1';
+}
+
+export async function saveTestFree(on: boolean) {
+  await AsyncStorage.setItem(TestFreeKey, on ? '1' : '0').catch(() => {});
 }
 
 let configured = false;
@@ -89,7 +138,7 @@ export async function loadProActive(): Promise<boolean> {
   try {
     const raw = await AsyncStorage.getItem(ProStorageKey);
     const entitled = raw ? (JSON.parse(raw) as { entitled?: boolean }).entitled === true : false;
-    return proActive(entitled);
+    return proActive(entitled, await loadTestFree());
   } catch {
     return proActive(false);
   }
