@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { NearMeButton } from '@/components/near-me-button';
+import { ProBadge } from '@/components/paywall';
+import { PlanName } from '@/lib/pro';
 import { PinColor, SpotMap } from '@/components/spot-map';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
@@ -18,6 +20,7 @@ import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { fetchNowRatings, type NowRating } from '@/lib/spot-ratings';
 import { isSurfSpot, makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
+import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
 
 const C = Colors.dark;
@@ -373,28 +376,54 @@ function LocalAlerts() {
   );
 }
 
-/** Spoken alert sounds: "Lines in!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. */
+/** Spoken alert sounds: "Lines in!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. A Pro perk. */
 function VoiceAlerts() {
   const { voiceAlerts, setVoiceAlerts } = useSettings();
+  const { isPro, openPaywall } = usePro();
+  const on = voiceAlerts && isPro;
   return (
     <Card style={{ gap: Spacing.two }}>
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">Spoken alert sounds</ThemedText>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <ThemedText type="smallBold">Spoken alert sounds</ThemedText>
+            <ProBadge />
+          </View>
           <ThemedText type="small" themeColor="textSecondary">
-            {voiceAlerts
-              ? 'Alerts say what\'s up, like "Lines in!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
-              : 'Off. Alerts play the normal iPhone sound.'}
+            {!isPro
+              ? `With ${PlanName}, alerts say what's up, like "Lines in!" or "Surf's up!". Your alerts still come with the normal iPhone sound.`
+              : on
+                ? 'Alerts say what\'s up, like "Lines in!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
+                : 'Off. Alerts play the normal iPhone sound.'}
           </ThemedText>
         </View>
         <Switch
-          value={voiceAlerts}
-          onValueChange={setVoiceAlerts}
+          value={on}
+          onValueChange={(v) => (isPro ? setVoiceAlerts(v) : openPaywall())}
           trackColor={{ true: C.accent, false: C.backgroundElement }}
           accessibilityLabel="Spoken alert sounds"
         />
       </View>
     </Card>
+  );
+}
+
+/** Saltcast Pro: opens the paywall (plans, Restore Purchases, or the free preview note). */
+function ProRow() {
+  const { isPro, salesOpen, openPaywall } = usePro();
+  return (
+    <Pressable onPress={openPaywall} accessibilityRole="button">
+      <Card style={[styles.row, { paddingHorizontal: Spacing.three }]}>
+        <Icon name="star.circle.fill" size={26} color={C.maybe} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold">{PlanName}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {salesOpen ? (isPro ? 'Active. Thanks for your support!' : 'Spoken alerts and more. Try it free.') : isPro ? `Free preview until ${PlanName} launches.` : 'Coming soon.'}
+          </ThemedText>
+        </View>
+        <Icon name="chevron.right" size={14} />
+      </Card>
+    </Pressable>
   );
 }
 
@@ -623,6 +652,7 @@ export default function SpotsScreen() {
       <GoAlerts />
       <ChangeAlerts />
       <VoiceAlerts />
+      <ProRow />
 
       {view === 'map' ? null : Regions.map((region) => {
         const list = Spots.filter((s) => s.region === region && !hidden.includes(s.id));

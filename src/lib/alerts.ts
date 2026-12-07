@@ -9,6 +9,7 @@ import { getSpot, notSurfSpot, setCustomSpots, type Spot } from '@/data/spots';
 import { findBestWindows } from '@/lib/best-times';
 import { fetchForecast } from '@/lib/forecast';
 import { clock, dayLabel } from '@/lib/format';
+import { loadProActive } from '@/lib/pro';
 import { tideFishing } from '@/lib/tide-fishing';
 
 /**
@@ -21,7 +22,7 @@ export type AlertSettings = { enabled: boolean; activities: ActivityId[] };
 
 export const DefaultAlerts: AlertSettings = { enabled: false, activities: [] };
 
-/** What the alert check needs from the saved settings. voiceAlerts false plays the normal iPhone sound. */
+/** What the alert check needs from the saved settings. voiceAlerts false (or no Pro) plays the normal iPhone sound. */
 export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean };
 
 /**
@@ -218,7 +219,8 @@ if (Platform.OS !== 'web') {
         alerts: s.alerts ?? DefaultAlerts,
         favorites: Array.isArray(s.favorites) ? s.favorites : [],
         customSpots: Array.isArray(s.customSpots) ? s.customSpots : [],
-        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false,
+        // Spoken sounds are a Saltcast Pro perk; everyone else gets the normal iPhone sound.
+        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false && (await loadProActive()),
       });
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {

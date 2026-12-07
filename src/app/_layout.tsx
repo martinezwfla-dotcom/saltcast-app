@@ -15,9 +15,13 @@ import { findHere } from '@/lib/here';
 import { findNearMe } from '@/lib/near-me';
 import { nearestSpot, syncChangeAlerts } from '@/lib/push';
 import { getSpot } from '@/data/spots';
+import { Paywall } from '@/components/paywall';
+import { startPurchases } from '@/lib/pro';
+import { ProProvider, usePro } from '@/state/pro';
 import { SettingsProvider, useSettings } from '@/state/settings';
 
 SplashScreen.preventAutoHideAsync();
+startPurchases();
 
 const Theme = {
   ...DarkTheme,
@@ -48,7 +52,10 @@ function HideSplashWhenReady({ children }: { children: ReactNode }) {
 
 /** Keeps the Go alerts up to date, and opens the right spot when one is tapped. */
 function AlertsSync() {
-  const { loaded, alerts, favorites, customSpots, voiceAlerts } = useSettings();
+  const { loaded, alerts, favorites, customSpots, voiceAlerts: voiceSetting } = useSettings();
+  // Spoken alert sounds are a Saltcast Pro perk. The alerts themselves are free and play the normal sound.
+  const { isPro } = usePro();
+  const voiceAlerts = voiceSetting && isPro;
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
@@ -79,7 +86,9 @@ function AlertsSync() {
  * (the phone's location, sent each time the app opens, when notifications and location are allowed).
  */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts } = useSettings();
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting } = useSettings();
+  const { isPro } = usePro();
+  const voiceAlerts = voiceSetting && isPro;
   const key =
     (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
@@ -185,11 +194,14 @@ export default function RootLayout() {
     <ThemeProvider value={Theme}>
       <StatusBar style="light" />
       <SettingsProvider>
-        <HideSplashWhenReady>
-          <AlertsSync />
-          <SafetyNotice />
-          <AppTabs />
-        </HideSplashWhenReady>
+        <ProProvider>
+          <HideSplashWhenReady>
+            <AlertsSync />
+            <SafetyNotice />
+            <AppTabs />
+            <Paywall />
+          </HideSplashWhenReady>
+        </ProProvider>
       </SettingsProvider>
     </ThemeProvider>
   );
