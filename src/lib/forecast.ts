@@ -1,4 +1,5 @@
 import type { Spot, TideStation } from '@/data/spots';
+import { omFetch } from '@/lib/om';
 
 /** One forecast hour. Wind in knots, waves in feet, temperatures in °F. */
 export type HourForecast = {
@@ -70,7 +71,8 @@ type OpenMeteoResponse = {
 };
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  // Open-Meteo forecasts come through the shared forecast (lib/om.ts); everything else directly.
+  const res = await omFetch(url);
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return (await res.json()) as T;
 }
