@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { buy, fetchPlans, planLabel, PlanBadge, PlanName, PreviewUntilLaunch, ProPerks, restore, trialLabel } from '@/lib/pro';
+import { buy, fetchPlans, planLabel, PlanBadge, PlanName, PlanTagline, PreviewUntilLaunch, ProPerks, restore, trialLabel } from '@/lib/pro';
 import { usePro } from '@/state/pro';
 
 const C = Colors.dark;
@@ -59,8 +59,11 @@ export function Paywall() {
           <View style={styles.hero}>
             <Icon name="star.circle.fill" size={44} color={C.maybe} />
             <ThemedText type="subtitle">{PlanName}</ThemedText>
+            <ThemedText type="smallBold" style={{ color: C.maybe }}>
+              {PlanTagline}
+            </ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.center}>
-              Plan your day on the water like a local. Ratings, forecasts, radar, tides and every safety alert stay free.
+              More time on the water. Ratings, forecasts, radar, tides and every safety alert stay free.
             </ThemedText>
           </View>
 

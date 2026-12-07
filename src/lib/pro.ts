@@ -15,11 +15,10 @@ import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-nativ
  */
 export const RevenueCatIosKey = '';
 
-/**
- * The paid plan's name, shown everywhere in the app. Placeholder until the name is picked:
- * change these two lines to rename it (code names like "pro" stay internal).
- */
+/** The paid plan's name, shown everywhere in the app (code names like "pro" stay internal). */
 export const PlanName = 'Saltcast Local';
+/** The plan's tagline, under the name on the plan page. */
+export const PlanTagline = 'Plan like a local.';
 /** Short tag on locked features. */
 export const PlanBadge = 'LOCAL';
 
