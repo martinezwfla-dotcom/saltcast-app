@@ -373,6 +373,31 @@ function LocalAlerts() {
   );
 }
 
+/** Spoken alert sounds: "Lines in!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. */
+function VoiceAlerts() {
+  const { voiceAlerts, setVoiceAlerts } = useSettings();
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">Spoken alert sounds</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {voiceAlerts
+              ? 'Alerts say what\'s up, like "Lines in!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
+              : 'Off. Alerts play the normal iPhone sound.'}
+          </ThemedText>
+        </View>
+        <Switch
+          value={voiceAlerts}
+          onValueChange={setVoiceAlerts}
+          trackColor={{ true: C.accent, false: C.backgroundElement }}
+          accessibilityLabel="Spoken alert sounds"
+        />
+      </View>
+    </Card>
+  );
+}
+
 function UnitsPicker() {
   const { units, setUnits } = useSettings();
   const options: { value: Units; label: string }[] = [
@@ -597,6 +622,7 @@ export default function SpotsScreen() {
       <LocalAlerts />
       <GoAlerts />
       <ChangeAlerts />
+      <VoiceAlerts />
 
       {view === 'map' ? null : Regions.map((region) => {
         const list = Spots.filter((s) => s.region === region && !hidden.includes(s.id));
@@ -657,7 +683,7 @@ export default function SpotsScreen() {
           <Icon name="chevron.right" size={14} />
         </Pressable>
         <ThemedText type="small" themeColor="textSecondary">
-          Weather and marine data by Open-Meteo.com (CC BY 4.0). Tide predictions from NOAA CO-OPS.
+          Weather and marine data by Open-Meteo.com (CC BY 4.0). Tide predictions from NOAA CO-OPS. Alert voice made with the Piper LibriTTS voice model, trained on LibriTTS (Zen et al., CC BY 4.0).
         </ThemedText>
       </Card>
     </Screen>

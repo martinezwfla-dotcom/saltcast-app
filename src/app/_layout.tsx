@@ -48,11 +48,11 @@ function HideSplashWhenReady({ children }: { children: ReactNode }) {
 
 /** Keeps the Go alerts up to date, and opens the right spot when one is tapped. */
 function AlertsSync() {
-  const { loaded, alerts, favorites, customSpots } = useSettings();
+  const { loaded, alerts, favorites, customSpots, voiceAlerts } = useSettings();
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
-    const input = { alerts, favorites, customSpots };
+    const input = { alerts, favorites, customSpots, voiceAlerts };
     const on = alerts.enabled && alerts.activities.length > 0 && favorites.length > 0;
     setBackgroundAlerts(on);
     const timer = setTimeout(() => refreshAlerts(input).catch(() => {}), 1500);
@@ -63,7 +63,7 @@ function AlertsSync() {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [loaded, alerts, favorites, customSpots]);
+  }, [loaded, alerts, favorites, customSpots, voiceAlerts]);
 
   return Platform.OS === 'web' ? null : (
     <>
@@ -79,17 +79,18 @@ function AlertsSync() {
  * (the phone's location, sent each time the app opens, when notifications and location are allowed).
  */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId } = useSettings();
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts } = useSettings();
   const key =
     (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
-    (localAlerts ? '#here' : '');
+    (localAlerts ? '#here' : '') +
+    (voiceAlerts ? '' : '#quiet');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);

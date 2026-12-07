@@ -9,6 +9,7 @@ import { getSpot, notSurfSpot, setCustomSpots, type Spot } from '@/data/spots';
 import { findBestWindows } from '@/lib/best-times';
 import { fetchForecast } from '@/lib/forecast';
 import { clock, dayLabel } from '@/lib/format';
+import { tideFishing } from '@/lib/tide-fishing';
 
 /**
  * Go alerts for favorite spots. Everything runs on the phone: the app checks the
@@ -20,8 +21,24 @@ export type AlertSettings = { enabled: boolean; activities: ActivityId[] };
 
 export const DefaultAlerts: AlertSettings = { enabled: false, activities: [] };
 
-/** What the alert check needs from the saved settings. */
-export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[] };
+/** What the alert check needs from the saved settings. voiceAlerts false plays the normal iPhone sound. */
+export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean };
+
+/**
+ * Spoken sounds bundled with the app (app.json, expo-notifications "sounds"): each says the activity's
+ * Favorable phrase, like "Lines in!" or "Surf's up!". The server uses the same file names for its alerts.
+ */
+const FavSound: Record<ActivityId, string> = {
+  fishing: 'fav-fishing.wav',
+  boating: 'fav-boating.wav',
+  diving: 'fav-diving.wav',
+  paddling: 'fav-paddle.wav',
+  surfing: 'fav-surf.wav',
+  sailing: 'fav-sail.wav',
+};
+/** "Fish on!": the day's best bite (moving tide, Favorable) is starting. A separate alert from "Lines in!". */
+const FishOnSound = 'fish-on.wav';
+const BiteIdPrefix = 'bite-';
 
 const TaskName = 'saltcast-go-alerts';
 /** Keys of alerts already scheduled, with the time each one fires, so the same window isn't announced twice. */
@@ -82,7 +99,7 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      .filter((n) => n.identifier.startsWith(IdPrefix))
+      .filter((n) => n.identifier.startsWith(IdPrefix) || n.identifier.startsWith(BiteIdPrefix))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
 
@@ -134,6 +151,29 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
             title: `Favorable for ${activity.name.toLowerCase()} at ${spot.name}`,
             body: `${dayLabel(w.start, forecast.utcOffset, at)} ${clock(w.start, forecast.utcOffset)} to ${clock(w.end, forecast.utcOffset)}. Tap for the details.`,
             data: { spotId: spot.id, activityId },
+            sound: input.voiceAlerts === false ? 'default' : FavSound[activityId] ?? 'default',
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
+        });
+        sent[key] = at;
+      }
+    }
+
+    // Fish on!: when the day's best moving-tide stretch (Best fishing times) is Favorable, an alert as it starts.
+    if (alerts.activities.includes('fishing')) {
+      for (const day of tideFishing(forecast, spot, now)) {
+        const s = day.stretches.find((x) => x.best && x.verdict === 'go');
+        if (!s || s.start <= now) continue;
+        const key = `${spot.id}|bite|${new Date(s.start + forecast.utcOffset * 1000).toISOString().slice(0, 10)}`;
+        if (sent[key]) continue;
+        const at = Math.max(s.start, now + 5000);
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${BiteIdPrefix}${key}`,
+          content: {
+            title: `Fish on! Best bite at ${spot.name}`,
+            body: `${s.prime ? s.prime + ', ' : ''}${s.direction.toLowerCase()} tide until ${clock(s.end, forecast.utcOffset)}. Conditions are Favorable. Check conditions before you head out.`,
+            data: { spotId: spot.id, activityId: 'fishing' },
+            sound: input.voiceAlerts === false ? 'default' : FishOnSound,
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
         });
@@ -178,6 +218,7 @@ if (Platform.OS !== 'web') {
         alerts: s.alerts ?? DefaultAlerts,
         favorites: Array.isArray(s.favorites) ? s.favorites : [],
         customSpots: Array.isArray(s.customSpots) ? s.customSpots : [],
+        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false,
       });
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
