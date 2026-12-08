@@ -14,7 +14,7 @@ import { WeatherBackdrop } from '@/components/weather-backdrop';
 import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
-import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
+import { ActivityPicker, Card, Disclaimer, Icon, LockedScorePill, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { getSpot, notSurfSpot } from '@/data/spots';
@@ -129,7 +129,8 @@ export default function TodayScreen() {
                 ) : (
                   <>
                     <VerdictPill verdict={rating.verdict} large />
-                    <ScorePill verdict={rating.verdict} score={rating.shown} />
+                    {/* The 0-100 score is a Saltcast Local feature (user, 2026-12-08); the rating itself stays free. */}
+                    {limits.score ? <ScorePill verdict={rating.verdict} score={rating.shown} /> : <LockedScorePill onPress={openPaywall} />}
                   </>
                 )}
               </View>
@@ -198,7 +199,7 @@ export default function TodayScreen() {
               <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
                 <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
                 <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                  Plan like a local: 14 days, hour by hour, bite times, every alert
+                  Plan like a local: the 0-100 score, 14 days, bite times, every alert
                 </ThemedText>
                 <Icon name="chevron.right" size={12} />
               </Pressable>

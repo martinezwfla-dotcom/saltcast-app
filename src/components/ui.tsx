@@ -127,6 +127,18 @@ export function ScorePill({ verdict, score }: { verdict: Verdict; score: number 
   );
 }
 
+/** Free plan: where the score would be, a small locked pill that opens the plan page. */
+export function LockedScorePill({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel="Score with Saltcast Local" style={[styles.scorePill, styles.scoreLocked]}>
+      <Icon name="lock.fill" size={12} color={C.maybe} />
+      <ThemedText type="smallBold" style={{ color: C.textSecondary }}>
+        Score
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 export function ActivityPicker({ value, onChange }: { value: ActivityId; onChange: (id: ActivityId) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBleed} contentContainerStyle={styles.chips}>
@@ -229,6 +241,7 @@ const styles = StyleSheet.create({
   pillText: { color: C.background, fontWeight: 700, fontSize: 13, lineHeight: 18 },
   pillTextLarge: { fontSize: 16, lineHeight: 22 },
   scorePill: { borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 3, alignSelf: 'center' },
+  scoreLocked: { flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: C.border, backgroundColor: C.backgroundElement },
   scoreText: { fontWeight: 800, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
   // The chip row runs to the screen edges so the last chip slides off the side (reads as "swipe for more")
   // instead of being clipped inside the page margin.

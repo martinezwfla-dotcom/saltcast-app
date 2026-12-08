@@ -50,6 +50,8 @@ export type PlanLimits = {
   biteTimes: boolean;
   /** Improving and worsening condition alerts. Rain coming, lightning and warnings are always free. */
   changeAlerts: boolean;
+  /** The 0-100 score on the rating card. The Favorable / Marginal / Unfavorable rating is always free. */
+  score: boolean;
   /** Salt Social: create an account and post. Everyone can read. */
   socialAccount: boolean;
   /** New Salt Social posts a week (members). */
@@ -63,6 +65,7 @@ export const FreeLimits: PlanLimits = {
   hourlyHours: 48,
   hourlyDays: 2,
   biteTimes: false,
+  score: false,
   changeAlerts: false,
   socialAccount: false,
   socialPostsPerWeek: 0,
@@ -74,6 +77,7 @@ export const LocalLimits: PlanLimits = {
   hourlyHours: 72,
   hourlyDays: 14,
   biteTimes: true,
+  score: true,
   changeAlerts: true,
   socialAccount: true,
   socialPostsPerWeek: Infinity,
@@ -92,8 +96,14 @@ export const TestFreeKey = 'saltcast.pro.testfree.v1';
 /** What Pro adds. Shown on the paywall; the first ones are built, the rest are marked "coming". */
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
   {
+    title: 'The 0-100 score',
+    text: 'How good it really is, from 0 to 100, on top of the free Favorable, Marginal or Unfavorable rating. 100 is nearly glassy.',
+    icon: 'gauge.with.dots.needle.67percent',
+    ready: true,
+  },
+  {
     title: '14-day forecast, hour by hour',
-    text: 'Two weeks ahead instead of 5 days, with hour-by-hour detail past 48 hours. Days 11 to 14 are an outlook for wind and rain.',
+    text: 'Two weeks ahead instead of 5 days, with ratings for days 6 to 14 and hour-by-hour detail past 48 hours. Days 11 to 14 are an outlook for wind and rain.',
     icon: 'calendar',
     ready: true,
   },
