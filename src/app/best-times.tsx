@@ -8,6 +8,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { getSpot, notSurfSpot } from '@/data/spots';
 import { NoSurfNote } from '@/components/no-surf';
+import { SaltcastTips } from '@/components/saltcast-tips';
 import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
 import { findBestWindows } from '@/lib/best-times';
@@ -97,6 +98,8 @@ export default function BestTimesScreen() {
       {forecast && !isPro ? <UnlockRow text={`See the best times for the next 7 days with ${PlanName}`} /> : null}
 
       {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} /> : null}
+
+      <SaltcastTips activityId={activityId} />
 
       <WebsiteButton />
       <Disclaimer />
