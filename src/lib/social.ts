@@ -477,9 +477,14 @@ function randomName(): string {
   return `${Date.now().toString(36)}${s}`;
 }
 
+/** Photos wait here (private) until saltcastflorida.com/api/photo-check scans them and moves clean ones to post-photos. */
+const Inbox = 'photo-inbox';
+
 /**
- * Uploads one (already shrunk) photo to the signed-in person's folder and returns its Storage path.
- * Uses XMLHttpRequest, not fetch: Expo's fetch can't send React Native { uri, name, type } file parts.
+ * Uploads one (already shrunk) photo to the signed-in person's private inbox folder, has the server check it
+ * (Google Vision SafeSearch: nudity, sexual content, gore) and returns its public Storage path. Blocked photos throw
+ * with the message to show. Posts can only use photos that passed the check.
+ * Uses XMLHttpRequest for the upload, not fetch: Expo's fetch can't send React Native { uri, name, type } file parts.
  */
 export async function uploadPhoto(localUri: string): Promise<string> {
   const me = currentUserId();
@@ -491,7 +496,7 @@ export async function uploadPhoto(localUri: string): Promise<string> {
   form.append('', { uri: localUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
   const status = await new Promise<{ code: number; text: string }>((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${SB_URL}/storage/v1/object/${Bucket}/${path}`);
+    xhr.open('POST', `${SB_URL}/storage/v1/object/${Inbox}/${path}`);
     xhr.setRequestHeader('apikey', SB_KEY);
     xhr.setRequestHeader('Authorization', `Bearer ${t}`);
     xhr.setRequestHeader('x-upsert', 'false');
@@ -501,13 +506,34 @@ export async function uploadPhoto(localUri: string): Promise<string> {
     xhr.ontimeout = () => resolve({ code: 0, text: 'timed out' });
     xhr.send(form);
   });
-  if (status.code >= 200 && status.code < 300) return path;
+  if (status.code >= 200 && status.code < 300) return checkPhoto(path, t);
   let m = status.code ? `Photo upload failed (${status.code}).` : "Couldn't upload the photo. Check your connection and try again.";
   try {
     const j = JSON.parse(status.text) as { message?: string; error?: string };
     if (j.message || j.error) m = nice(j.message || j.error || m);
   } catch {}
   throw new Error(m);
+}
+
+/** Asks the website to scan an uploaded inbox photo. Returns the public path, or throws with the message to show. */
+async function checkPhoto(path: string, t: string): Promise<string> {
+  let r: Response;
+  try {
+    r = await call(
+      'https://saltcastflorida.com/api/photo-check',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify({ path }),
+      },
+      45000,
+    );
+  } catch {
+    throw new Error("Couldn't check the photo. Check your connection and try again.");
+  }
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
+  if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't check the photo. Please try again.");
+  return j.path || path;
 }
 
 /** Deletes stored photos (yours, or any for an admin). Never throws. */
