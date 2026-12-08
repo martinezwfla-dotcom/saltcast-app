@@ -1,5 +1,7 @@
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
@@ -17,6 +19,11 @@ import {
   createPost,
   deleteAccount,
   deleteItem,
+  deletePhotos,
+  MaxPhotos,
+  photoUrl,
+  shrinkPhoto,
+  uploadPhoto,
   loadBlocked,
   loadPost,
   loadReports,
@@ -301,6 +308,8 @@ export function ComposeBody({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
+  const [photos, setPhotos] = useState<{ uri: string; width: number; height: number }[]>([]);
+  const [step, setStep] = useState<string | null>(null);
   const limited = Number.isFinite(limits.socialPostsPerWeek);
 
   useEffect(() => {
@@ -308,9 +317,30 @@ export function ComposeBody({
   }, [limited]);
   const left = limited && used !== null ? Math.max(0, limits.socialPostsPerWeek - used) : null;
 
+  const pick = async () => {
+    setErr(null);
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: MaxPhotos - photos.length,
+      quality: 1,
+      exif: false,
+    });
+    if (r.canceled) return;
+    setStep('Getting photos ready…');
+    try {
+      const out: typeof photos = [];
+      for (const a of r.assets.slice(0, MaxPhotos - photos.length)) out.push(await shrinkPhoto(a.uri));
+      setPhotos((p) => [...p, ...out].slice(0, MaxPhotos));
+    } catch {
+      setErr("Couldn't open that photo. Try another one.");
+    }
+    setStep(null);
+  };
+
   const post = async () => {
     if (title.trim().length < 3) return setErr('Give it a title (3 letters or more).');
-    if (!body.trim()) return setErr('Write something first.');
+    if (!body.trim() && !photos.length) return setErr('Write something or add a photo first.');
     let place = '';
     if (town.trim()) {
       place = (await isTown(town)) ?? '';
@@ -318,11 +348,19 @@ export function ComposeBody({
     }
     setBusy(true);
     setErr(null);
+    const uploaded: string[] = [];
     try {
-      onPosted(await createPost({ activity: board, place, title, body }));
+      for (let i = 0; i < photos.length; i++) {
+        setStep(photos.length > 1 ? `Uploading photo ${i + 1} of ${photos.length}…` : 'Uploading photo…');
+        uploaded.push(await uploadPhoto(photos[i].uri));
+      }
+      setStep('Posting…');
+      onPosted(await createPost({ activity: board, place, title, body, photos: uploaded }));
     } catch (x) {
+      deletePhotos(uploaded); // don't leave photos behind when the post didn't go up
       setErr(msg(x));
     }
+    setStep(null);
     setBusy(false);
   };
 
@@ -358,6 +396,36 @@ export function ComposeBody({
         maxLength={4000}
         placeholder="Share a report or ask a question. What, where, when, and how it went."
       />
+      <Label>Photos (up to {MaxPhotos})</Label>
+      <View style={st.thumbs}>
+        {photos.map((ph, i) => (
+          <View key={ph.uri} style={st.thumbWrap}>
+            <Image source={{ uri: ph.uri }} style={st.thumb} contentFit="cover" />
+            <Pressable
+              onPress={() => setPhotos((l) => l.filter((_, j) => j !== i))}
+              style={st.thumbX}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Remove photo">
+              <Icon name="xmark" size={12} color={C.text} />
+            </Pressable>
+          </View>
+        ))}
+        {photos.length < MaxPhotos ? (
+          <Pressable onPress={pick} disabled={busy} style={st.addPhoto} accessibilityRole="button" accessibilityLabel="Add photos">
+            <Icon name="photo.badge.plus" size={26} />
+            <ThemedText type="smallBold" themeColor="accent">
+              Add photos
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {step ? (
+        <View style={[st.row, { gap: Spacing.two, marginTop: Spacing.two }]}>
+          <ActivityIndicator color={C.accent} />
+          <ThemedText themeColor="textSecondary">{step}</ThemedText>
+        </View>
+      ) : null}
       {left !== null ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
           Free plan: {left} of {limits.socialPostsPerWeek} posts left this week. Replies are unlimited.
@@ -399,6 +467,7 @@ export function PostBody({
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState<Target | null>(null);
   const [reported, setReported] = useState<Target | null>(null);
+  const [viewer, setViewer] = useState<number | null>(null);
   const admin = !!profile?.is_admin;
 
   const load = useCallback(async () => {
@@ -481,7 +550,7 @@ export function PostBody({
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteItem(kind, rid);
+            await deleteItem(kind, rid, kind === 'post' ? p.photos : null);
             onChanged();
             if (kind === 'post') onGone();
             else load();
@@ -539,7 +608,17 @@ export function PostBody({
         {p.spot ? <Tag text={placeName(p.spot)} outline /> : null}
       </View>
       <ThemedText style={st.title}>{p.title}</ThemedText>
-      <ThemedText selectable>{p.body}</ThemedText>
+      {p.body ? <ThemedText selectable>{p.body}</ThemedText> : null}
+      {p.photos?.length ? (
+        <View style={{ gap: Spacing.two, marginTop: Spacing.three }}>
+          {p.photos.map((ph, i) => (
+            <Pressable key={ph} onPress={() => setViewer(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1}, tap to enlarge`}>
+              <Image source={{ uri: photoUrl(ph) }} style={st.photo} contentFit="cover" transition={150} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {viewer !== null && p.photos?.length ? <PhotoViewer photos={p.photos} start={viewer} onClose={() => setViewer(null)} /> : null}
 
       <View style={st.tools}>
         <Pressable onPress={like} style={st.likeBtn} accessibilityRole="button" accessibilityState={{ selected: data.liked }} accessibilityLabel="Like">
@@ -587,6 +666,30 @@ export function PostBody({
         <Btn title="Send reply" onPress={send} busy={busy} disabled={!!userId && !reply.trim()} icon="arrowshape.turn.up.left.fill" />
       </View>
     </View>
+  );
+}
+
+/** Full-screen photos, swipe between them. */
+function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: number; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={st.viewer}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: start * width, y: 0 }}>
+          {photos.map((ph) => (
+            <Image key={ph} source={{ uri: photoUrl(ph) }} style={{ width, height }} contentFit="contain" />
+          ))}
+        </ScrollView>
+        <Pressable onPress={onClose} style={st.viewerX} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo">
+          <Icon name="xmark" size={20} color="#fff" />
+        </Pressable>
+        {photos.length > 1 ? (
+          <ThemedText type="smallBold" style={st.viewerHint}>
+            Swipe for more photos
+          </ThemedText>
+        ) : null}
+      </View>
+    </Modal>
   );
 }
 
@@ -653,7 +756,7 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
         const done = async (remove: boolean) => {
           try {
             if (item) {
-              if (remove) await deleteItem(kind, item.id);
+              if (remove) await deleteItem(kind, item.id, kind === 'post' ? r.posts?.photos : null);
               else if (item.hidden) await unhide(kind, item.id);
             }
             await closeReport(r.id);
@@ -672,6 +775,13 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
             <ThemedText numberOfLines={5} style={{ marginTop: 4 }}>
               {text}
             </ThemedText>
+            {r.posts?.photos?.length ? (
+              <View style={[st.thumbs, { marginTop: Spacing.two }]}>
+                {r.posts.photos.map((ph) => (
+                  <Image key={ph} source={{ uri: photoUrl(ph) }} style={st.thumb} contentFit="cover" />
+                ))}
+              </View>
+            ) : null}
             <View style={st.actions}>
               <Btn small title="Keep" kind="ghost" onPress={() => done(false)} />
               <Btn small title="Remove" kind="danger" onPress={() => done(true)} />
@@ -707,5 +817,14 @@ export const st = StyleSheet.create({
   likeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 12 },
   reply: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingVertical: Spacing.two },
   tag: { backgroundColor: C.backgroundSelected, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 1 },
+  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  thumbWrap: { width: 76, height: 76 },
+  thumb: { width: 76, height: 76, borderRadius: 10, backgroundColor: C.backgroundElement },
+  thumbX: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: C.backgroundSelected, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  addPhoto: { width: 76, height: 76, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.accent, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: C.backgroundElement },
+  viewer: { flex: 1, backgroundColor: '#000' },
+  viewerX: { position: 'absolute', top: 56, right: 18, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  viewerHint: { position: 'absolute', bottom: 48, alignSelf: 'center', color: '#fff', opacity: 0.8 },
   tagOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.border },
 });

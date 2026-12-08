@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Image } from 'expo-image';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { AllBoards, ago, boardFor, boardName, Boards, FeedPage, loadFeed, nice, placeName, type BoardId, type Post } from '@/lib/social';
+import { AllBoards, ago, boardFor, boardName, Boards, FeedPage, loadFeed, nice, photoUrl, placeName, type BoardId, type Post } from '@/lib/social';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
 import { useSocial } from '@/state/social';
@@ -300,9 +301,24 @@ function PostCard({ p, onPress }: { p: Post; onPress: () => void }) {
         </ThemedText>
       </View>
       <ThemedText style={s.title}>{p.title}</ThemedText>
-      <ThemedText themeColor="textSecondary" numberOfLines={3}>
-        {p.body}
-      </ThemedText>
+      {p.body ? (
+        <ThemedText themeColor="textSecondary" numberOfLines={3}>
+          {p.body}
+        </ThemedText>
+      ) : null}
+      {p.photos?.length ? (
+        <View style={{ marginTop: Spacing.two }}>
+          <Image source={{ uri: photoUrl(p.photos[0]) }} style={s.photo} contentFit="cover" transition={150} />
+          {p.photos.length > 1 ? (
+            <View style={s.more}>
+              <Icon name="photo.on.rectangle" size={14} color="#fff" />
+              <ThemedText type="smallBold" style={{ color: '#fff' }}>
+                +{p.photos.length - 1}
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <View style={s.foot}>
         <Icon name="hand.thumbsup" size={14} color={C.textSecondary} />
         <ThemedText type="small" themeColor="textSecondary">
@@ -340,5 +356,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: C.backgroundElement, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 12 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   title: { fontSize: 17, lineHeight: 23, fontWeight: 700, marginTop: 6, marginBottom: 2 },
+  photo: { width: '100%', aspectRatio: 16 / 10, borderRadius: 10, backgroundColor: C.background },
+  more: { position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.two },
 });

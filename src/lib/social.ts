@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ExpoLinking from 'expo-linking';
 import type { SFSymbol } from 'expo-symbols';
 
@@ -117,6 +118,8 @@ export type Post = {
   avatar_url: string | null;
   reply_count: number;
   like_count: number;
+  /** Storage paths (<author id>/<name>.jpg) in the post-photos bucket; up to 4. */
+  photos: string[] | null;
 };
 
 export type Reply = {
@@ -134,7 +137,7 @@ export type Report = {
   created_at: string;
   post_id: number | null;
   reply_id: number | null;
-  posts: { id: number; title: string; body: string; hidden: boolean; author: string } | null;
+  posts: { id: number; title: string; body: string; hidden: boolean; author: string; photos: string[] | null } | null;
   replies: { id: number; body: string; hidden: boolean; author: string } | null;
 };
 
@@ -380,15 +383,110 @@ export async function loadPost(id: number): Promise<{ post: Post | null; replies
   return { post: posts[0] ?? null, replies, liked: likes.length > 0 };
 }
 
-export async function createPost(p: { activity: BoardId; place: string; title: string; body: string }): Promise<number> {
+export async function createPost(p: { activity: BoardId; place: string; title: string; body: string; photos?: string[] }): Promise<number> {
   const me = currentUserId();
   if (!me) throw new Error('Please sign in first.');
   const rows = await db<{ id: number }[]>('posts?select=id', {
     method: 'POST',
-    body: { author: me, activity: p.activity, spot: p.place ? placeValue(p.place) : null, title: p.title.trim(), body: p.body.trim() },
+    body: {
+      author: me,
+      activity: p.activity,
+      spot: p.place ? placeValue(p.place) : null,
+      title: p.title.trim(),
+      body: p.body.trim(),
+      ...(p.photos?.length ? { photos: p.photos } : {}),
+    },
     prefer: 'return=representation',
   });
   return rows[0].id;
+}
+
+/* ------------------------------------------------------------------ Photos */
+
+/** Most photos on one post (the database allows 4). */
+export const MaxPhotos = 4;
+const Bucket = 'post-photos';
+
+/** Public link for a stored photo. */
+export const photoUrl = (path: string) => `${SB_URL}/storage/v1/object/public/${Bucket}/${path}`;
+
+/** Shrinks a picked photo to at most 1280 px on the long side, JPEG ~70% (about 150-400 KB). */
+export async function shrinkPhoto(uri: string): Promise<{ uri: string; width: number; height: number }> {
+  const img = await ImageManipulator.manipulate(uri, { maxWidth: 1280, maxHeight: 1280 }).renderAsync();
+  const out = await img.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+  return { uri: out.uri, width: out.width, height: out.height };
+}
+
+function randomName(): string {
+  const c = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  for (let i = 0; i < 16; i++) s += c[Math.floor(Math.random() * c.length)];
+  return `${Date.now().toString(36)}${s}`;
+}
+
+/**
+ * Uploads one (already shrunk) photo to the signed-in person's folder and returns its Storage path.
+ * Uses XMLHttpRequest, not fetch: Expo's fetch can't send React Native { uri, name, type } file parts.
+ */
+export async function uploadPhoto(localUri: string): Promise<string> {
+  const me = currentUserId();
+  const t = await token();
+  if (!me || !t) throw new Error('Please sign in first.');
+  const path = `${me}/${randomName()}.jpg`;
+  const form = new FormData();
+  form.append('cacheControl', '31536000');
+  form.append('', { uri: localUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  const status = await new Promise<{ code: number; text: string }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${SB_URL}/storage/v1/object/${Bucket}/${path}`);
+    xhr.setRequestHeader('apikey', SB_KEY);
+    xhr.setRequestHeader('Authorization', `Bearer ${t}`);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.timeout = 90000;
+    xhr.onload = () => resolve({ code: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => resolve({ code: 0, text: '' });
+    xhr.ontimeout = () => resolve({ code: 0, text: 'timed out' });
+    xhr.send(form);
+  });
+  if (status.code >= 200 && status.code < 300) return path;
+  let m = status.code ? `Photo upload failed (${status.code}).` : "Couldn't upload the photo. Check your connection and try again.";
+  try {
+    const j = JSON.parse(status.text) as { message?: string; error?: string };
+    if (j.message || j.error) m = nice(j.message || j.error || m);
+  } catch {}
+  throw new Error(m);
+}
+
+/** Deletes stored photos (yours, or any for an admin). Never throws. */
+export async function deletePhotos(paths: string[]) {
+  if (!paths.length) return;
+  try {
+    const t = await token();
+    await call(`${SB_URL}/storage/v1/object/${Bucket}`, {
+      method: 'DELETE',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${t ?? SB_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: paths }),
+    });
+  } catch {}
+}
+
+/** Every photo file in this person's folder (for account deletion). */
+async function myPhotoPaths(): Promise<string[]> {
+  const me = currentUserId();
+  const t = await token();
+  if (!me || !t) return [];
+  try {
+    const r = await call(`${SB_URL}/storage/v1/object/list/${Bucket}`, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: me, limit: 1000, offset: 0 }),
+    });
+    if (!r.ok) return [];
+    const j = (await r.json()) as { name: string; id: string | null }[];
+    return j.filter((f) => f.id).map((f) => `${me}/${f.name}`);
+  } catch {
+    return [];
+  }
 }
 
 export async function addReply(postId: number, body: string) {
@@ -401,8 +499,9 @@ export async function setLike(postId: number, on: boolean) {
   else await db(`likes?post_id=eq.${postId}&user_id=eq.${me}`, { method: 'DELETE' });
 }
 
-export async function deleteItem(kind: 'post' | 'reply', id: number) {
+export async function deleteItem(kind: 'post' | 'reply', id: number, photos?: string[] | null) {
   await db(`${kind === 'post' ? 'posts' : 'replies'}?id=eq.${id}`, { method: 'DELETE' });
+  if (photos?.length) await deletePhotos(photos);
 }
 
 export async function report(kind: 'post' | 'reply', id: number, reason: string) {
@@ -443,6 +542,7 @@ export async function postsThisWeek(): Promise<number> {
 
 /** Deletes the login, profile, posts and replies (Apple requires this in the app). */
 export async function deleteAccount() {
+  await deletePhotos(await myPhotoPaths());
   await db('rpc/delete_my_account', { method: 'POST', body: {} });
   await saveSession(null);
 }
@@ -450,7 +550,7 @@ export async function deleteAccount() {
 /* Admin (the owner): open reports, keep or remove, ban. Rules in the database allow these only for admins. */
 export async function loadReports(): Promise<Report[]> {
   return db<Report[]>(
-    'reports?select=*,posts(id,title,body,hidden,author),replies(id,body,hidden,author)&handled=eq.false&order=created_at.desc',
+    'reports?select=*,posts(id,title,body,hidden,author,photos),replies(id,body,hidden,author)&handled=eq.false&order=created_at.desc',
   );
 }
 export async function closeReport(id: number) {

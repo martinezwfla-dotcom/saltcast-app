@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { CatchOfTheWeek } from '@/components/catch';
 import { LocalCard } from '@/components/extras';
 import { MerchBanner } from '@/components/merch-banner';
 import { SaltSocial } from '@/components/social/salt-social';
@@ -17,7 +16,8 @@ const C = Colors.dark;
 
 /**
  * Salt Social tab (was Dock Talk; the route keeps its name so sign-in links saltcast://dock-talk land here).
- * Community posts on top; Pics, Tips and Around <spot> are pinned rows that open in place, like the website.
+ * Community posts on top (people add their own photos to posts, so the Share Your Saltcast Pics row is website-only now);
+ * Tips and Around <spot> are rows below the posts that open in place.
  */
 export default function DockTalkScreen() {
   const { activityId, setActivity, spotId } = useSettings();
@@ -26,14 +26,6 @@ export default function DockTalkScreen() {
   const month = currentMonth();
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-
-  const pinned = (
-    <View style={styles.pins}>
-      <Pin icon="camera.fill" title="Share Your Saltcast Pics" sub="Catch of the Week and photos">
-        <CatchOfTheWeek activityId={activityId} />
-      </Pin>
-    </View>
-  );
 
   // Tips and Around <spot> sit below the posts so the feed comes first (user, 2026-12-08).
   const after = (
@@ -86,7 +78,7 @@ export default function DockTalkScreen() {
           }}
         />
       }>
-      <SaltSocial refreshKey={refreshKey} pinned={pinned} after={after} />
+      <SaltSocial refreshKey={refreshKey} after={after} />
       <WebsiteButton />
       <MerchBanner />
       <Disclaimer />
@@ -118,7 +110,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { fontSize: 17, lineHeight: 22, fontWeight: 700 },
   tip: { flexDirection: 'row', gap: Spacing.two },
-  pins: { gap: Spacing.two, marginTop: Spacing.three },
   after: { gap: Spacing.two, marginTop: Spacing.five },
   moreTitle: { fontSize: 20, lineHeight: 26, fontWeight: 800 },
   pin: { backgroundColor: C.backgroundElement, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' },
