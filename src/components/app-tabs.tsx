@@ -17,7 +17,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="best-times">
-        <NativeTabs.Trigger.Label>Best Times</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Best Windows</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="clock" />
       </NativeTabs.Trigger>
 

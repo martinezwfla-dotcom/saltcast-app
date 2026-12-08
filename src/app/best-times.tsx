@@ -36,7 +36,7 @@ export default function BestTimesScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={Colors.dark.accent} />}>
-      <Header title="Best times" subtitle={`${span[0].toUpperCase()}${span.slice(1)} at ${spot.name}`} />
+      <Header title="Best windows" subtitle={`${span[0].toUpperCase()}${span.slice(1)} at ${spot.name}`} />
       <ActivityPicker value={activityId} onChange={setActivity} />
       <WaterPicker value={chosenWater} onChange={setWater} activityId={activityId} />
 
@@ -97,7 +97,7 @@ export default function BestTimesScreen() {
 
       {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} /> : null}
 
-      {forecast && !isPro ? <UnlockRow text={`See the best times and best fishing times for the next 7 days with ${PlanName}`} /> : null}
+      {forecast && !isPro ? <UnlockRow text={`See the best windows and bite times for the next 7 days with ${PlanName}`} /> : null}
 
       <SaltcastTips activityId={activityId} />
 

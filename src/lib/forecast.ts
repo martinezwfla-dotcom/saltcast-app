@@ -194,7 +194,7 @@ async function fetchStationTides(stationId: string): Promise<TideEvent[]> {
     interval: 'hilo',
     format: 'json',
     begin_date: yyyymmdd(begin),
-    // Today plus 7 days ahead (Saltcast Local's week of best fishing times), with a day of margin.
+    // Today plus 7 days ahead (Saltcast Local's week of bite times), with a day of margin.
     range: '216',
     application: 'saltcast',
   });

@@ -160,7 +160,7 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
       }
     }
 
-    // Fish on!: when the day's best moving-tide stretch (Best fishing times) is Favorable, an alert as it starts.
+    // Fish on!: when the day's best moving-tide stretch (Bite times) is Favorable, an alert as it starts.
     if (alerts.activities.includes('fishing')) {
       for (const day of tideFishing(forecast, spot, now)) {
         const s = day.stretches.find((x) => x.best && x.verdict === 'go');

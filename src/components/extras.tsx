@@ -233,7 +233,7 @@ export function TideFishingCard({ forecast, spot, now, days: span = 3 }: { forec
   const off = forecast.utcOffset;
   return (
     <Card>
-      <ThemedText style={styles.title}>Best fishing times</ThemedText>
+      <ThemedText style={styles.title}>Bite times</ThemedText>
       {season ? (
         <ThemedText type="small">
           <ThemedText type="smallBold" themeColor="accent">

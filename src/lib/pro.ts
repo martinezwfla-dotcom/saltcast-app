@@ -38,7 +38,7 @@ export const ProStorageKey = 'saltcast.pro.v1';
 export type PlanLimits = {
   /** Days in the daily forecast. Days 11 to 14 are an "outlook" with no rating. */
   forecastDays: number;
-  /** Hours ahead that Best times looks. */
+  /** Hours ahead that Best windows looks. */
   bestHours: number;
   /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
   ratingAlertSpots: number;
@@ -67,8 +67,8 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     ready: true,
   },
   {
-    title: 'Best times for the week',
-    text: 'The best hours and best fishing times (moving tides) for the next 7 days instead of 72 hours.',
+    title: 'Best windows for the week',
+    text: 'The best windows and bite times (moving tides) for the next 7 days instead of 72 hours.',
     icon: 'clock.fill',
     ready: true,
   },

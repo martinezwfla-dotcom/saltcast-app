@@ -11,7 +11,7 @@ const C = Colors.dark;
 /**
  * Salt Social tab (was Dock Talk; the route keeps its name so sign-in links saltcast://dock-talk land here).
  * Just the community feed (user, 2026-12-08): people add photos to their posts, so Share Your Saltcast Pics is
- * website-only now; Saltcast Tips moved to Best Times and Around <spot> to Spots.
+ * website-only now; Saltcast Tips moved to Best windows and Around <spot> to Spots.
  * The top (header through Where) and the merch banner stay put; only the posts scroll (user, 2026-12-08).
  */
 export default function DockTalkScreen() {

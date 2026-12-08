@@ -3,7 +3,7 @@ import type { Spot } from '@/data/spots';
 import type { Forecast } from '@/lib/forecast';
 import { rateHour, verdictRank, type Verdict } from '@/lib/verdict';
 
-/** A daylight stretch of moving tide, the way the website's "Best fishing times" box shows it. */
+/** A daylight stretch of moving tide, the way the website's "Bite times" box shows it. */
 export type TideStretch = {
   start: number;
   end: number;
