@@ -33,12 +33,12 @@ import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
 import { UnlockRow } from '@/components/paywall';
-import { LocalLimits, PlanName } from '@/lib/pro';
+import { FreeLimits, LocalLimits, PlanName } from '@/lib/pro';
 
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
   const { onStar } = useAutoAlerts();
-  const { isPro, limits } = usePro();
+  const { isPro, limits, openPaywall } = usePro();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -194,6 +194,15 @@ export default function TodayScreen() {
               </ThemedText>
             </Pressable>
             )}
+            {isPro ? null : (
+              <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
+                <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
+                <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+                  Plan like a local: 14 days, full-week windows, alerts for every spot
+                </ThemedText>
+                <Icon name="chevron.right" size={12} />
+              </Pressable>
+            )}
           </Card>
 
           <LightningBanner spot={spot} onRadar={() => router.navigate({ pathname: '/radar', params: { show: 'radar', at: String(Date.now()) } })} />
@@ -259,7 +268,7 @@ export default function TodayScreen() {
               Outlook days are too far out to rate. They show the wind, rain and temperature trend.
             </ThemedText>
           ) : null}
-          {isPro ? null : <UnlockRow text={`See ${LocalLimits.forecastDays} days with ${PlanName}`} />}
+          {isPro ? null : <UnlockRow text={`See days ${FreeLimits.forecastDays + 1} to ${LocalLimits.forecastDays} with ${PlanName}`} />}
           </>
           )}
 
@@ -335,6 +344,7 @@ const styles = StyleSheet.create({
   },
   verdictCard: { alignItems: 'flex-start', gap: Spacing.two, overflow: 'hidden' },
   nextBest: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  localLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 },
   updated: { textAlign: 'center' },
   share: {
     flexDirection: 'row',
