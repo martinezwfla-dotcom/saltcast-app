@@ -198,7 +198,7 @@ export default function TodayScreen() {
               <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
                 <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
                 <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                  Plan like a local: 14 days, full-week windows, alerts for every spot
+                  Plan like a local: 14 days, hour by hour, bite times, every alert
                 </ThemedText>
                 <Icon name="chevron.right" size={12} />
               </Pressable>
@@ -219,9 +219,9 @@ export default function TodayScreen() {
 
           {noSurf ? null : (
           <>
-          <ThemedText type="smallBold">Next 72 hours</ThemedText>
+          <ThemedText type="smallBold">Next {limits.hourlyHours} hours</ThemedText>
           <HourlyStrip
-            hours={forecast.hours.slice(index, index + 72)}
+            hours={forecast.hours.slice(index, index + limits.hourlyHours)}
             activity={activity}
             spot={spot}
             units={units}
@@ -230,11 +230,12 @@ export default function TodayScreen() {
             selected={sel}
             onSelect={setSel}
           />
+          {isPro ? null : <UnlockRow text={`Hour by hour past ${FreeLimits.hourlyHours} hours with ${PlanName}`} />}
           </>
           )}
 
           <ForecastCharts
-            hours={forecast.hours.slice(index, index + 72)}
+            hours={forecast.hours.slice(index, index + limits.hourlyHours)}
             units={units}
             utcOffset={forecast.utcOffset}
             now={now}
@@ -262,6 +263,8 @@ export default function TodayScreen() {
             forecast={forecast}
             spot={spot}
             activityInfo={activity}
+            hourlyDays={limits.hourlyDays}
+            onLocked={openPaywall}
           />
           {days.some((d) => d.outlook) ? (
             <ThemedText type="small" themeColor="textSecondary">

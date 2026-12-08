@@ -15,6 +15,18 @@ const Endpoint = 'https://saltcastflorida.com/api/subscribe';
 
 /** all = every change, fav = only when it turns Favorable (plus warnings), severe = warnings only. */
 export type ChangeAlertMode = 'all' | 'fav' | 'severe';
+/**
+ * What the server is told per spot. Free plan (no improving/worsening alerts): weather = rain coming + warnings,
+ * weatherfav = that plus "turned Favorable" for the first favorite.
+ */
+type ServerMode = ChangeAlertMode | 'weather' | 'weatherfav';
+
+/** The free plan's version of a chosen mode: the first favorite keeps Favorable alerts, rain and warnings stay free. */
+function freeMode(mode: ChangeAlertMode, rated: boolean): ServerMode {
+  if (mode === 'severe') return 'severe';
+  if (mode === 'fav') return rated ? 'fav' : 'severe';
+  return rated ? 'weatherfav' : 'weather';
+}
 
 export const ChangeAlertModes: { value: ChangeAlertMode; label: string; desc: string }[] = [
   { value: 'all', label: 'Every change', desc: 'Rain coming, improving, worsening or severe weather.' },
@@ -50,18 +62,19 @@ export async function syncChangeAlerts(
   act?: string,
   voice = true,
   ratingSpots = Infinity,
+  changes = true,
 ) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
-  const list: { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ChangeAlertMode; here?: boolean }[] = enabled
+  const list: { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean }[] = enabled
     ? spots.slice(0, 29).map((s, i) => ({
         name: s.name,
         lat: s.lat,
         lon: s.lon,
         faces: s.facing,
         ...(isSurfSpot(s) ? {} : { surf: false }),
-        mode: i < ratingSpots ? mode : ('severe' as const),
+        mode: changes ? (i < ratingSpots ? mode : 'severe') : freeMode(mode, i < ratingSpots),
       }))
     : [];
   if (here) list.push({ ...here, here: true });

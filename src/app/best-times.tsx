@@ -97,9 +97,9 @@ export default function BestTimesScreen() {
 
       {forecast && !isPro && !notSurfSpot(activityId, spot) ? <UnlockRow text={`See the full week of best windows with ${PlanName}`} /> : null}
 
-      {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} /> : null}
-
-      {forecast && !isPro && activityId === 'fishing' ? <UnlockRow text={`See the full week of bite times with ${PlanName}`} /> : null}
+      {forecast && activityId === 'fishing' ? (
+        <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} locked={!limits.biteTimes} />
+      ) : null}
 
       <SaltcastTips activityId={activityId} />
 

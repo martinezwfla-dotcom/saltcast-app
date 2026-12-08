@@ -138,7 +138,9 @@ function ChangeAlerts() {
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">Weather change alerts</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Rain coming, improving, worsening or severe weather at your favorite spots, checked every 15 minutes.
+            {isPro
+              ? 'Rain coming, improving, worsening or severe weather at your favorite spots, checked every 15 minutes.'
+              : 'Rain coming and severe weather warnings at your favorite spots, checked every 15 minutes.'}
           </ThemedText>
         </View>
         <Switch
@@ -180,7 +182,9 @@ function ChangeAlerts() {
             })}
           </View>
           <ThemedText type="small" themeColor="textSecondary">
-            {ChangeAlertModes.find((m) => m.value === changeAlertMode)?.desc}
+            {!isPro && changeAlertMode === 'all'
+              ? 'Rain coming and warnings at every favorite, plus when your first favorite turns Favorable.'
+              : ChangeAlertModes.find((m) => m.value === changeAlertMode)?.desc}
           </ThemedText>
         </>
       ) : null}
@@ -191,14 +195,12 @@ function ChangeAlerts() {
             : 'On the Spots tab, tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
         </ThemedText>
       ) : null}
-      {changeAlerts && !isPro && favorites.length > 1 ? (
+      {changeAlerts && !isPro ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Your other favorites still get NWS warnings and lightning alerts. Safety alerts are always free.
+          Rain, lightning and warnings are always free for every favorite.
         </ThemedText>
       ) : null}
-      {changeAlerts && !isPro && favorites.length > 1 ? (
-        <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
-      ) : null}
+      {changeAlerts && !isPro ? <UnlockRow text={`Improving and worsening alerts, with spoken sounds, come with ${PlanName}`} /> : null}
     </Card>
   );
 }

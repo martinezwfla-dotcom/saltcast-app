@@ -283,7 +283,7 @@ export function ForecastCharts({
         Tap an hour above, or touch or drag across any chart. The hours, charts and moon all move together.
       </ThemedText>
       <Card style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold">Wind, next 72 hours ({windUnit})</ThemedText>
+        <ThemedText type="smallBold">Wind, next {hours.length} hours ({windUnit})</ThemedText>
         <Key items={[{ color: C.accent, label: 'Sustained' }, { color: gustColor, label: 'Gusts' }]} />
         <LineChart
           {...common}
@@ -298,7 +298,7 @@ export function ForecastCharts({
       </Card>
       <Card style={{ gap: Spacing.two }}>
         <ThemedText type="smallBold">
-          {inshore ? 'Bay chop' : 'Seas and swell'}, next 72 hours ({seaUnit})
+          {inshore ? 'Bay chop' : 'Seas and swell'}, next {hours.length} hours ({seaUnit})
         </ThemedText>
         <Key
           items={
@@ -334,7 +334,7 @@ export function ForecastCharts({
       </Card>
       {hasTide ? (
         <Card style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold">Tide, next 72 hours ({seaUnit} above low water)</ThemedText>
+          <ThemedText type="smallBold">Tide, next {hours.length} hours ({seaUnit} above low water)</ThemedText>
           <LineChart
             {...common}
             unit={seaUnit}

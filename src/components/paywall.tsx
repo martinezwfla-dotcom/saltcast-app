@@ -63,7 +63,7 @@ export function Paywall() {
               {PlanTagline}
             </ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.center}>
-              More time on the water. Ratings, forecasts, radar, tides and every safety alert stay free.
+              More time on the water. Always free: ratings, 5-day forecast, 72-hour best windows, radar and future radar, wind map, tropics, tides, reading Salt Social, and every weather and safety alert.
             </ThemedText>
           </View>
 
@@ -98,8 +98,8 @@ export function Paywall() {
               <View style={{ flex: 1, gap: 2 }}>
                 <ThemedText type="smallBold">Test as a free user</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Testing only, until sales open. Turn on to see the app the way free users will: 5-day forecast, 72-hour best
-                  times, Favorable alerts for 1 favorite.
+                  Testing only, until sales open. Turn on to see the app the way free users will: 5-day forecast, hour by hour
+                  to 48 hours, 72-hour best windows, locked Bite times, Favorable alerts for 1 favorite, read-only Salt Social.
                 </ThemedText>
               </View>
               <Switch

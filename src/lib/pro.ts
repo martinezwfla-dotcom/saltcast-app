@@ -42,11 +42,42 @@ export type PlanLimits = {
   bestHours: number;
   /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
   ratingAlertSpots: number;
-  /** New Salt Social posts a week. Reading, replies and likes are never limited. */
+  /** Hours of hour-by-hour detail (Today strip, charts, day details). */
+  hourlyHours: number;
+  /** Days whose hour-by-hour details open (today counts as the first). */
+  hourlyDays: number;
+  /** Bite times (moving-tide feeding stretches) are shown. Free sees a locked teaser. */
+  biteTimes: boolean;
+  /** Improving and worsening condition alerts. Rain coming, lightning and warnings are always free. */
+  changeAlerts: boolean;
+  /** Salt Social: create an account and post. Everyone can read. */
+  socialAccount: boolean;
+  /** New Salt Social posts a week (members). */
   socialPostsPerWeek: number;
 };
-export const FreeLimits: PlanLimits = { forecastDays: 5, bestHours: 72, ratingAlertSpots: 1, socialPostsPerWeek: 3 };
-export const LocalLimits: PlanLimits = { forecastDays: 14, bestHours: 7 * 24, ratingAlertSpots: Infinity, socialPostsPerWeek: Infinity };
+/** Final split, user-approved 2026-12-08 (free vs Saltcast Local lists). */
+export const FreeLimits: PlanLimits = {
+  forecastDays: 5,
+  bestHours: 72,
+  ratingAlertSpots: 1,
+  hourlyHours: 48,
+  hourlyDays: 2,
+  biteTimes: false,
+  changeAlerts: false,
+  socialAccount: false,
+  socialPostsPerWeek: 0,
+};
+export const LocalLimits: PlanLimits = {
+  forecastDays: 14,
+  bestHours: 7 * 24,
+  ratingAlertSpots: Infinity,
+  hourlyHours: 72,
+  hourlyDays: 14,
+  biteTimes: true,
+  changeAlerts: true,
+  socialAccount: true,
+  socialPostsPerWeek: Infinity,
+};
 
 export function limitsFor(isPro: boolean): PlanLimits {
   return isPro ? LocalLimits : FreeLimits;
@@ -61,43 +92,43 @@ export const TestFreeKey = 'saltcast.pro.testfree.v1';
 /** What Pro adds. Shown on the paywall; the first ones are built, the rest are marked "coming". */
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
   {
-    title: '14-day forecast',
-    text: 'Two weeks ahead instead of 5 days. Days 11 to 14 are an outlook for wind and rain.',
+    title: '14-day forecast, hour by hour',
+    text: 'Two weeks ahead instead of 5 days, with hour-by-hour detail past 48 hours. Days 11 to 14 are an outlook for wind and rain.',
     icon: 'calendar',
     ready: true,
   },
   {
-    title: 'Best windows for the week',
-    text: 'The best windows and bite times (moving tides) for the next 7 days instead of 72 hours.',
+    title: 'Best windows for the whole week',
+    text: 'The best windows for the next 7 days instead of 72 hours.',
     icon: 'clock.fill',
     ready: true,
   },
   {
-    title: 'Alerts for all your spots',
-    text: 'Favorable, improving and worsening alerts for every favorite. Free alerts cover 1 favorite plus where you are. Warnings always come for every spot.',
+    title: 'Bite times',
+    text: 'When fish feed on the moving tide, each day this week, with a "Fish on!" alert when the best bite starts.',
+    icon: 'fish.fill',
+    ready: true,
+  },
+  {
+    title: 'Improving and worsening alerts',
+    text: 'Know when conditions turn better or worse at every favorite, with spoken sounds like "Lines in!" and "Surf\'s up!". Rain, lightning and warnings stay free.',
     icon: 'bell.fill',
     ready: true,
   },
   {
-    title: 'Unlimited Salt Social',
-    text: 'Post as often as you like. Free accounts can read, reply and like everything, and make 3 posts a week.',
+    title: 'Favorable alerts for every spot',
+    text: 'Free covers 1 favorite plus where you are. Saltcast Local covers all your favorites.',
+    icon: 'star.fill',
+    ready: true,
+  },
+  {
+    title: 'Join Salt Social',
+    text: 'Make an account to post, reply and like. Anyone can read for free.',
     icon: 'bubble.left.and.bubble.right.fill',
     ready: true,
   },
   {
-    title: 'Spoken alert sounds',
-    text: 'Alerts say "Lines in!", "Surf\'s up!" or "Fish on!" so you know what\'s up without looking.',
-    icon: 'speaker.wave.3.fill',
-    ready: true,
-  },
-  {
-    title: 'Live measured wind',
-    text: 'Real readings from NOAA stations next to the forecast, and alerts when the wind picks up for real.',
-    icon: 'wind',
-    ready: false,
-  },
-  {
-    title: 'Your own alerts',
+    title: 'Your own wind and wave alerts',
     text: 'Set your own wind, seas and tide limits for each spot.',
     icon: 'bell.badge.fill',
     ready: false,
@@ -107,6 +138,18 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     text: 'The best hours this week at your spots, sent as a morning summary.',
     icon: 'calendar.badge.clock',
     ready: false,
+  },
+  {
+    title: 'Local Verified readings',
+    text: 'Our own wind and wave readings, checked against real stations and buoys.',
+    icon: 'checkmark.seal.fill',
+    ready: false,
+  },
+  {
+    title: 'No ads',
+    text: 'When ads arrive in the free app, Saltcast Local stays ad-free.',
+    icon: 'nosign',
+    ready: true,
   },
 ];
 
