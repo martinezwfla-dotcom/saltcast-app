@@ -29,7 +29,7 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
   const favorite = favorites.includes(spot.id);
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, selected && styles.rowViewing]}>
       <Pressable
         style={styles.rowMain}
         accessibilityRole="button"
@@ -47,7 +47,13 @@ function SpotRow({ spot, editing }: { spot: Spot; editing?: boolean }) {
               : `Tides from ${spot.tideStation.name}`}
           </ThemedText>
         </View>
-        {selected ? <Icon name="checkmark" size={16} /> : null}
+        {selected ? (
+          <View style={styles.viewingTag}>
+            <ThemedText type="smallBold" style={{ color: C.background }}>
+              Viewing
+            </ThemedText>
+          </View>
+        ) : null}
       </Pressable>
       {editing ? (
         <Pressable
@@ -303,6 +309,31 @@ function MapSection({ spots }: { spots: Spot[] }) {
   );
 }
 
+/** The town you're viewing now, called out at the top of Spots. Tap to open it on Today. */
+function ViewingCard() {
+  const { spotId, followMe } = useSettings();
+  const spot = getSpot(spotId);
+  return (
+    <Pressable onPress={() => router.navigate('/')} accessibilityRole="button" accessibilityLabel={`Viewing ${spot.name}. Open on Today`}>
+      <View style={styles.viewing}>
+        <Icon name="mappin.circle.fill" size={30} color={C.accent} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold" themeColor="accent" style={{ letterSpacing: 1 }}>
+            {followMe ? 'VIEWING · NEAR ME' : 'VIEWING'}
+          </ThemedText>
+          <ThemedText style={styles.viewingName} numberOfLines={2}>
+            {spot.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Pick another spot below, or tap to see it on Today.
+          </ThemedText>
+        </View>
+        <Icon name="chevron.right" size={14} />
+      </View>
+    </Pressable>
+  );
+}
+
 export default function SpotsScreen() {
   const { favorites, customSpots, spotId, hidden, showSpot, activityId } = useSettings();
   const [editing, setEditing] = useState(false);
@@ -341,12 +372,9 @@ export default function SpotsScreen() {
         </ThemedText>
       ) : null}
 
+      <ViewingCard />
       <NearMeButton />
       <PlaceSearch />
-      {/* Around the current spot (moved here from Salt Social, user 2026-12-08). */}
-      <PinRow icon="mappin.and.ellipse" title={`Around ${getSpot(spotId).name}`} sub="Nearby places, live cams, local report">
-        <LocalCard spot={getSpot(spotId)} activityId={activityId} />
-      </PinRow>
       <ViewPicker
         view={view}
         onChange={(v) => {
@@ -364,6 +392,11 @@ export default function SpotsScreen() {
           Not surf spots, so not on the surf map: {mapSpots.filter((s) => !isSurfSpot(s)).map((s) => s.name).join(', ')}.
         </ThemedText>
       ) : null}
+
+      {/* Around the current spot (moved here from Salt Social; below the map in Map view, user 2026-12-08). */}
+      <PinRow icon="mappin.and.ellipse" title={`Around ${getSpot(spotId).name}`} sub="Nearby places, live cams, local report">
+        <LocalCard spot={getSpot(spotId)} activityId={activityId} />
+      </PinRow>
 
       {view === 'list' && recent ? (
         <>
@@ -490,6 +523,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
   },
+  rowViewing: { backgroundColor: C.backgroundSelected, borderRadius: 10, marginHorizontal: -8, paddingHorizontal: 8 },
+  viewingTag: { backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  viewing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    backgroundColor: C.backgroundSelected,
+    borderWidth: 2,
+    borderColor: C.accent,
+    borderRadius: 16,
+    padding: Spacing.three,
+  },
+  viewingName: { fontSize: 24, lineHeight: 30, fontWeight: 700 },
   searchInput: { flex: 1, color: C.text, fontSize: 16, paddingVertical: 10 },
   editButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border },
   segment: {
