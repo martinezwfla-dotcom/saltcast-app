@@ -32,6 +32,13 @@ export default function DockTalkScreen() {
       <Pin icon="camera.fill" title="Share Your Saltcast Pics" sub="Catch of the Week and photos">
         <CatchOfTheWeek activityId={activityId} />
       </Pin>
+    </View>
+  );
+
+  // Tips and Around <spot> sit below the posts so the feed comes first (user, 2026-12-08).
+  const after = (
+    <View style={styles.after}>
+      <ThemedText style={styles.moreTitle}>More from Saltcast</ThemedText>
       <Pin icon="lightbulb.fill" title="Saltcast Tips" sub={`${activity.name} in ${month.name}`}>
         <ActivityPicker value={activityId} onChange={setActivity} />
         <Card>
@@ -79,7 +86,7 @@ export default function DockTalkScreen() {
           }}
         />
       }>
-      <SaltSocial refreshKey={refreshKey} pinned={pinned} />
+      <SaltSocial refreshKey={refreshKey} pinned={pinned} after={after} />
       <WebsiteButton />
       <MerchBanner />
       <Disclaimer />
@@ -112,6 +119,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, lineHeight: 22, fontWeight: 700 },
   tip: { flexDirection: 'row', gap: Spacing.two },
   pins: { gap: Spacing.two, marginTop: Spacing.three },
+  after: { gap: Spacing.two, marginTop: Spacing.five },
+  moreTitle: { fontSize: 20, lineHeight: 26, fontWeight: 800 },
   pin: { backgroundColor: C.backgroundElement, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' },
   pinHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
   pinBody: { paddingHorizontal: Spacing.two, paddingBottom: Spacing.two, gap: Spacing.two },

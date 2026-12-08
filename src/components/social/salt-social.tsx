@@ -33,7 +33,7 @@ type Filter = 'mine' | 'all' | BoardId;
  * Salt Social, the community board (same posts and accounts as saltcastflorida.com/social/).
  * Anyone can read. Posting, replies, likes, Report and Block need a free account (email link sign-in).
  */
-export function SaltSocial({ refreshKey, pinned }: { refreshKey: number; pinned?: ReactNode }) {
+export function SaltSocial({ refreshKey, pinned, after }: { refreshKey: number; pinned?: ReactNode; after?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { activityId } = useSettings();
   const { openPaywall } = usePro();
@@ -245,6 +245,8 @@ export function SaltSocial({ refreshKey, pinned }: { refreshKey: number; pinned?
           {more ? <Btn title="Show more posts" kind="ghost" busy={loading} onPress={() => load(false)} /> : null}
         </View>
       )}
+
+      {after}
 
       <Sheet visible={!!sheet} title={title} onClose={close} top={insets.top} bottom={insets.bottom}>
         {sheet?.kind === 'signin' ? <SignInBody startError={sheet.error} /> : null}
