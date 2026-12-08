@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,7 @@ const PrivacyUrl = 'https://saltcastflorida.com/privacy';
 
 /** Full-screen paid plan page: what Pro adds, the plans, Restore Purchases, and the terms Apple requires. */
 export function Paywall() {
-  const { paywallOpen, closePaywall, salesOpen, isPro, setEntitled } = usePro();
+  const { paywallOpen, closePaywall, salesOpen, isPro, setEntitled, testFree, setTestFree } = usePro();
   // Measured outside the Modal: inside it the safe area reads as zero on iPhone (same as Day detail).
   const insets = useSafeAreaInsets();
   const [plans, setPlans] = useState<PurchasesPackage[] | null>(null);
@@ -90,6 +90,24 @@ export function Paywall() {
               <ThemedText type="small" themeColor="textSecondary">
                 These features are free for everyone until {PlanName} launches. Enjoy!
               </ThemedText>
+            </Card>
+          ) : null}
+
+          {!salesOpen && PreviewUntilLaunch ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <ThemedText type="smallBold">Test as a free user</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Testing only, until sales open. Turn on to see the app the way free users will: 5-day forecast, 72-hour best
+                  times, Favorable alerts for 1 favorite.
+                </ThemedText>
+              </View>
+              <Switch
+                value={testFree}
+                onValueChange={setTestFree}
+                trackColor={{ true: C.accent, false: C.backgroundElement }}
+                accessibilityLabel="Test as a free user"
+              />
             </Card>
           ) : null}
 
@@ -176,6 +194,23 @@ export function Paywall() {
   );
 }
 
+/** A tappable "more with Saltcast Local" line under a free-limited list; opens the plan page. */
+export function UnlockRow({ text }: { text: string }) {
+  const { openPaywall } = usePro();
+  return (
+    <Pressable
+      onPress={openPaywall}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.unlock, pressed && { opacity: 0.7 }]}>
+      <Icon name="lock.fill" size={14} color={C.maybe} />
+      <ThemedText type="smallBold" style={{ flex: 1 }}>
+        {text}
+      </ThemedText>
+      <ProBadge />
+    </Pressable>
+  );
+}
+
 /** A small "Pro" tag for locked features. Tapping it opens the paywall. */
 export function ProBadge() {
   const { openPaywall } = usePro();
@@ -210,6 +245,17 @@ const styles = StyleSheet.create({
   planBest: { backgroundColor: C.accent, borderColor: C.accent },
   link: { alignSelf: 'center', paddingVertical: Spacing.two },
   legal: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.four },
+  unlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.maybe,
+    backgroundColor: C.backgroundElement,
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.three,
+  },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { fetchEntitled, loadProActive, onEntitlementChange, proActive, SalesOpen } from '@/lib/pro';
+import { fetchEntitled, limitsFor, loadProActive, loadTestFree, onEntitlementChange, proActive, SalesOpen, saveTestFree, type PlanLimits } from '@/lib/pro';
 
 type ProContextValue = {
   /** Pro features are on for this person (subscribed, trial, or the pre-launch preview). */
@@ -13,6 +13,11 @@ type ProContextValue = {
   closePaywall: () => void;
   /** After a purchase or restore. */
   setEntitled: (on: boolean) => void;
+  /** Forecast days, best-times hours and rating-alert spots for this person's plan. */
+  limits: PlanLimits;
+  /** Preview builds: this phone is testing the free version. */
+  testFree: boolean;
+  setTestFree: (on: boolean) => void;
 };
 
 const ProContext = createContext<ProContextValue | null>(null);
@@ -20,8 +25,10 @@ const ProContext = createContext<ProContextValue | null>(null);
 export function ProProvider({ children }: { children: ReactNode }) {
   const [entitled, setEntitled] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [testFree, setTestFreeState] = useState(false);
 
   useEffect(() => {
+    loadTestFree().then(setTestFreeState);
     // Saved state first so Pro features don't flicker off while the store answers.
     loadProActive().then((on) => setEntitled((e) => e || (SalesOpen && on)));
     fetchEntitled().then((on) => {
@@ -32,14 +39,20 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ProContextValue>(
     () => ({
-      isPro: proActive(entitled),
+      isPro: proActive(entitled, testFree),
+      limits: limitsFor(proActive(entitled, testFree)),
+      testFree,
+      setTestFree: (on: boolean) => {
+        setTestFreeState(on);
+        saveTestFree(on);
+      },
       salesOpen: SalesOpen,
       paywallOpen,
       openPaywall: () => setPaywallOpen(true),
       closePaywall: () => setPaywallOpen(false),
       setEntitled,
     }),
-    [entitled, paywallOpen],
+    [entitled, paywallOpen, testFree],
   );
 
   return <ProContext.Provider value={value}>{children}</ProContext.Provider>;

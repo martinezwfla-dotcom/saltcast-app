@@ -9,7 +9,7 @@ import { getSpot, notSurfSpot, setCustomSpots, type Spot } from '@/data/spots';
 import { findBestWindows } from '@/lib/best-times';
 import { fetchForecast } from '@/lib/forecast';
 import { clock, dayLabel } from '@/lib/format';
-import { loadProActive } from '@/lib/pro';
+import { limitsFor, loadProActive } from '@/lib/pro';
 import { tideFishing } from '@/lib/tide-fishing';
 
 /**
@@ -215,12 +215,14 @@ if (Platform.OS !== 'web') {
       const raw = await AsyncStorage.getItem(SettingsStorageKey);
       if (!raw) return BackgroundTask.BackgroundTaskResult.Success;
       const s = JSON.parse(raw) as Partial<AlertInput>;
+      const pro = await loadProActive();
       await refreshAlerts({
         alerts: s.alerts ?? DefaultAlerts,
-        favorites: Array.isArray(s.favorites) ? s.favorites : [],
+        // Free plan: Favorable alerts for the first favorite only.
+        favorites: (Array.isArray(s.favorites) ? s.favorites : []).slice(0, limitsFor(pro).ratingAlertSpots),
         customSpots: Array.isArray(s.customSpots) ? s.customSpots : [],
-        // Spoken sounds are a Saltcast Pro perk; everyone else gets the normal iPhone sound.
-        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false && (await loadProActive()),
+        // Spoken sounds are a Saltcast Local perk; everyone else gets the normal iPhone sound.
+        voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false && pro,
       });
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {

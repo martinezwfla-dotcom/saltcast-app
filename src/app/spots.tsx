@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { NearMeButton } from '@/components/near-me-button';
-import { ProBadge } from '@/components/paywall';
+import { ProBadge, UnlockRow } from '@/components/paywall';
 import { PlanName } from '@/lib/pro';
 import { PinColor, SpotMap } from '@/components/spot-map';
 import { ThemedText } from '@/components/themed-text';
@@ -18,7 +18,7 @@ import { requestAlertPermission } from '@/lib/alerts';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { fetchNowRatings, type NowRating } from '@/lib/spot-ratings';
-import { isSurfSpot, makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
+import { getSpot, isSurfSpot, makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
@@ -149,6 +149,7 @@ function PlaceSearch() {
 
 function GoAlerts() {
   const { alerts, setAlerts, favorites } = useSettings();
+  const { isPro } = usePro();
   const [denied, setDenied] = useState(false);
 
   async function toggle(on: boolean) {
@@ -217,6 +218,9 @@ function GoAlerts() {
                 ? 'Pick at least one activity.'
                 : 'Alerts come at 6am on a favorable day, or the evening before for an early start. They use the latest forecast your phone has, so open the app now and then to keep them fresh.'}
           </ThemedText>
+          {!isPro && favorites.length > 1 ? (
+            <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
+          ) : null}
         </>
       ) : null}
     </Card>
@@ -225,6 +229,7 @@ function GoAlerts() {
 
 function ChangeAlerts() {
   const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites, setAlertsOptOut } = useSettings();
+  const { isPro } = usePro();
   const [denied, setDenied] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -303,6 +308,14 @@ function ChangeAlerts() {
             ? 'No alerts between 9pm and 6am except warnings. Always check forecasts before heading out.'
             : 'Tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
         </ThemedText>
+      ) : null}
+      {changeAlerts && !isPro && favorites.length > 1 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Your other favorites still get NWS warnings and lightning alerts. Safety alerts are always free.
+        </ThemedText>
+      ) : null}
+      {changeAlerts && !isPro && favorites.length > 1 ? (
+        <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
       ) : null}
     </Card>
   );

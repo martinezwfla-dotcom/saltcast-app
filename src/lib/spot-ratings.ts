@@ -1,6 +1,7 @@
 import type { Activity } from '@/data/activities';
 import type { Spot } from '@/data/spots';
 import { chopFeet, forecastPoint, type HourForecast, type Water } from '@/lib/forecast';
+import { omFetch } from '@/lib/om';
 import { rateHour, type Verdict } from '@/lib/verdict';
 
 /** The rating at a spot right now, with the numbers shown on its map pin. */
@@ -16,7 +17,7 @@ const MaxAge = 30 * 60 * 1000;
 const cache = new Map<string, { at: number; ratings: Record<string, NowRating> }>();
 
 async function getAll(url: string): Promise<Reply[]> {
-  const res = await fetch(url);
+  const res = await omFetch(url); // through the shared forecast, then directly (lib/om.ts)
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   const j = (await res.json()) as Reply | Reply[];
   // Open-Meteo answers a list when asked for several places, and a single object for one.

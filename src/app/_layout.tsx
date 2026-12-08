@@ -54,12 +54,14 @@ function HideSplashWhenReady({ children }: { children: ReactNode }) {
 function AlertsSync() {
   const { loaded, alerts, favorites, customSpots, voiceAlerts: voiceSetting } = useSettings();
   // Spoken alert sounds are a Saltcast Pro perk. The alerts themselves are free and play the normal sound.
-  const { isPro } = usePro();
+  const { isPro, limits } = usePro();
   const voiceAlerts = voiceSetting && isPro;
+  // Free plan: Favorable alerts for the first favorite only. Saltcast Local: every favorite.
+  const alertSpots = favorites.slice(0, limits.ratingAlertSpots);
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
-    const input = { alerts, favorites, customSpots, voiceAlerts };
+    const input = { alerts, favorites: alertSpots, customSpots, voiceAlerts };
     const on = alerts.enabled && alerts.activities.length > 0 && favorites.length > 0;
     setBackgroundAlerts(on);
     const timer = setTimeout(() => refreshAlerts(input).catch(() => {}), 1500);
@@ -70,7 +72,8 @@ function AlertsSync() {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [loaded, alerts, favorites, customSpots, voiceAlerts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, alerts, alertSpots.join('|'), customSpots, voiceAlerts]);
 
   return Platform.OS === 'web' ? null : (
     <>
@@ -87,19 +90,21 @@ function AlertsSync() {
  */
 function ChangeAlertsSync() {
   const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting } = useSettings();
-  const { isPro } = usePro();
+  const { isPro, limits } = usePro();
   const voiceAlerts = voiceSetting && isPro;
+  const ratingSpots = limits.ratingAlertSpots;
   const key =
     (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
-    (voiceAlerts ? '' : '#quiet');
+    (voiceAlerts ? '' : '#quiet') +
+    '#r' + ratingSpots;
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);

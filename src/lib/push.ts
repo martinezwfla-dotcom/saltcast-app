@@ -39,6 +39,8 @@ export type Here = { name: string; lat: number; lon: number };
  * `here` adds alerts where you are: rain coming, lightning and warnings at the phone's location.
  * `act` picks the rating rule (surfing, sailing or calm water) and the wording when a spot turns Favorable.
  * `voice` false turns off the spoken alert sounds ("Surf's up!", the warning horn).
+ * `ratingSpots`: how many favorites (in order) get rating alerts; the rest get warnings only
+ * (free plan: 1, Saltcast Local: all). Safety warnings and lightning go to every spot either way.
  */
 export async function syncChangeAlerts(
   enabled: boolean,
@@ -47,12 +49,20 @@ export async function syncChangeAlerts(
   here: Here | null = null,
   act?: string,
   voice = true,
+  ratingSpots = Infinity,
 ) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
   const list: { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ChangeAlertMode; here?: boolean }[] = enabled
-    ? spots.slice(0, 29).map((s) => ({ name: s.name, lat: s.lat, lon: s.lon, faces: s.facing, ...(isSurfSpot(s) ? {} : { surf: false }), mode }))
+    ? spots.slice(0, 29).map((s, i) => ({
+        name: s.name,
+        lat: s.lat,
+        lon: s.lon,
+        faces: s.facing,
+        ...(isSurfSpot(s) ? {} : { surf: false }),
+        mode: i < ratingSpots ? mode : ('severe' as const),
+      }))
     : [];
   if (here) list.push({ ...here, here: true });
   // voice false: the server sends these with the normal iPhone sound instead of the spoken clips.

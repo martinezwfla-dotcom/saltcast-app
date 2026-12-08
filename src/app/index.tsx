@@ -31,10 +31,14 @@ import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
+import { usePro } from '@/state/pro';
+import { UnlockRow } from '@/components/paywall';
+import { LocalLimits, PlanName } from '@/lib/pro';
 
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
   const { onStar } = useAutoAlerts();
+  const { isPro, limits } = usePro();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -51,7 +55,7 @@ export default function TodayScreen() {
   // Surfing at a town with no surf break: no rating, a note and the closest surf spot instead.
   const noSurf = notSurfSpot(activityId, spot);
   const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1)[0] : undefined;
-  const days = forecast ? summarizeDays(forecast, activity, spot, now) : [];
+  const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={Colors.dark.accent} />}>
@@ -250,6 +254,12 @@ export default function TodayScreen() {
             spot={spot}
             activityInfo={activity}
           />
+          {days.some((d) => d.outlook) ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Outlook days are too far out to rate. They show the wind, rain and temperature trend.
+            </ThemedText>
+          ) : null}
+          {isPro ? null : <UnlockRow text={`See ${LocalLimits.forecastDays} days with ${PlanName}`} />}
           </>
           )}
 

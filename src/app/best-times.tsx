@@ -15,6 +15,9 @@ import { useTropical } from '@/lib/tropical';
 import { waterFor } from '@/lib/forecast';
 import { clock, compass, height, timeRange, windSpeed } from '@/lib/format';
 import { useSettings } from '@/state/settings';
+import { usePro } from '@/state/pro';
+import { UnlockRow } from '@/components/paywall';
+import { PlanName } from '@/lib/pro';
 
 export default function BestTimesScreen() {
   const { activityId, spotId, units, setActivity, water: chosenWater, setWater } = useSettings();
@@ -24,12 +27,15 @@ export default function BestTimesScreen() {
   const { spot } = useTropical(getSpot(spotId), now);
   const { forecast, loading, error, refresh } = useForecast(spotId, water);
   const [open, setOpen] = useState<number>();
+  const { isPro, limits } = usePro();
+  const span = limits.bestHours >= 7 * 24 ? 'next 7 days' : `next ${limits.bestHours} hours`;
 
-  const windows = forecast ? findBestWindows(forecast, activity, spot, now) : [];
+  // A week holds more good windows than 72 hours, so Saltcast Local lists more of them.
+  const windows = forecast ? findBestWindows(forecast, activity, spot, now, isPro ? 8 : 4, limits.bestHours) : [];
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={Colors.dark.accent} />}>
-      <Header title="Best times" subtitle={`Next 72 hours at ${spot.name}`} />
+      <Header title="Best times" subtitle={`${span[0].toUpperCase()}${span.slice(1)} at ${spot.name}`} />
       <ActivityPicker value={activityId} onChange={setActivity} />
       <WaterPicker value={chosenWater} onChange={setWater} activityId={activityId} />
 
@@ -46,7 +52,7 @@ export default function BestTimesScreen() {
         <Card>
           <ThemedText style={styles.title}>No good windows</ThemedText>
           <ThemedText themeColor="textSecondary">
-            Conditions don&apos;t look right for {activity.name.toLowerCase()} at {spot.name} in daylight over the next 72 hours.
+            Conditions don&apos;t look right for {activity.name.toLowerCase()} at {spot.name} in daylight over the {span}.
             Try another spot or activity.
           </ThemedText>
         </Card>
@@ -88,7 +94,9 @@ export default function BestTimesScreen() {
         })
       )}
 
-      {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} /> : null}
+      {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} /> : null}
+
+      {forecast && !isPro ? <UnlockRow text={`See the best times and best fishing times for the next 7 days with ${PlanName}`} /> : null}
 
       <WebsiteButton />
       <Disclaimer />
