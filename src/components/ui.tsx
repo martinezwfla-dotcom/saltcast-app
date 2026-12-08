@@ -127,6 +127,25 @@ export function ScorePill({ verdict, score }: { verdict: Verdict; score: number 
   );
 }
 
+/**
+ * A small score next to a day's or an hour's rating: the number in the rating's color for Saltcast Local,
+ * a small lock (opens the plan page) on the free plan.
+ */
+export function ScoreTag({ verdict, score, show, onLocked }: { verdict: Verdict; score?: number; show: boolean; onLocked?: () => void }) {
+  if (score == null) return null;
+  if (show)
+    return (
+      <ThemedText type="smallBold" style={{ color: VerdictColor[verdict], fontVariant: ['tabular-nums'] }} accessibilityLabel={`Score ${score} out of 100`}>
+        {score}
+      </ThemedText>
+    );
+  return (
+    <Pressable onPress={onLocked} hitSlop={8} accessibilityRole="button" accessibilityLabel="Score with Saltcast Local">
+      <Icon name="lock.fill" size={11} color={C.maybe} />
+    </Pressable>
+  );
+}
+
 /** Free plan: where the score would be, a small locked pill that opens the plan page. */
 export function LockedScorePill({ onPress }: { onPress: () => void }) {
   return (

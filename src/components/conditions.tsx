@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { DayDetail } from '@/components/day-detail';
 import { dayKind, SkyIcon } from '@/components/sky-icon';
-import { Card, Icon, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
+import { Card, Icon, ScoreTag, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
+import { usePro } from '@/state/pro';
 import { moonInfo } from '@/lib/moon';
 import { Colors, Spacing } from '@/constants/theme';
 import type { Activity, ActivityId } from '@/data/activities';
@@ -189,6 +190,8 @@ export function HourlyStrip({
 }) {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const width = useRef(0);
+  // Saltcast Local: each hour's 0-100 score in place of the rating dot.
+  const showScore = usePro().limits.score;
   // Keep the picked hour in view when it is moved from the charts.
   useEffect(() => {
     if (selected == null) return;
@@ -220,7 +223,13 @@ export function HourlyStrip({
             <ThemedText type="small" themeColor="textSecondary">
               {clock(h.time, utcOffset)}
             </ThemedText>
-            <View style={[styles.dot, { backgroundColor: VerdictColor[r.verdict] }]} />
+            {showScore ? (
+              <ThemedText type="smallBold" style={{ color: VerdictColor[r.verdict], fontVariant: ['tabular-nums'] }}>
+                {r.shown}
+              </ThemedText>
+            ) : (
+              <View style={[styles.dot, { backgroundColor: VerdictColor[r.verdict] }]} />
+            )}
             <Icon name={weatherSymbol(h.weatherCode, h.isDay)} size={20} color={C.text} />
             <ThemedText type="small" themeColor="textSecondary">
               {weatherShort(h.weatherCode, h.isDay)}
@@ -276,6 +285,7 @@ export function DailyForecast({
   onLocked?: () => void;
 }) {
   const whys = explainDays(days, activity, units, water, utcOffset, now);
+  const { limits, openPaywall } = usePro();
   const [open, setOpen] = useState<number | null>(null);
   const tappable = !!(forecast && spot && activityInfo);
   // Outlook days (11 to 14) have no rating, so no hour-by-hour details; they're always at the end.
@@ -325,6 +335,7 @@ export function DailyForecast({
                 ) : d.verdict ? (
                   <View style={styles.dayVerdict}>
                     <VerdictPill verdict={d.verdict} />
+                    <ScoreTag verdict={d.verdict} score={d.score} show={limits.score} onLocked={openPaywall} />
                     {d.window ? (
                       <ThemedText type="smallBold" style={[styles.noWrap, { color: VerdictColor[d.window.verdict] }]}>
                         {VerdictLabel[d.window.verdict]} {clock(d.window.start, utcOffset)} to {clock(d.window.end, utcOffset)}

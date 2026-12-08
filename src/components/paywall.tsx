@@ -195,11 +195,11 @@ export function Paywall() {
 }
 
 /** A tappable "more with Saltcast Local" line under a free-limited list; opens the plan page. */
-export function UnlockRow({ text }: { text: string }) {
+export function UnlockRow({ text, onPress }: { text: string; onPress?: () => void }) {
   const { openPaywall } = usePro();
   return (
     <Pressable
-      onPress={openPaywall}
+      onPress={onPress ?? openPaywall}
       accessibilityRole="button"
       style={({ pressed }) => [styles.unlock, pressed && { opacity: 0.7 }]}>
       <Icon name="lock.fill" size={14} color={C.maybe} />

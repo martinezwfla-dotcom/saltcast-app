@@ -96,8 +96,8 @@ export const TestFreeKey = 'saltcast.pro.testfree.v1';
 /** What Pro adds. Shown on the paywall; the first ones are built, the rest are marked "coming". */
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
   {
-    title: 'The 0-100 score',
-    text: 'How good it really is, from 0 to 100, on top of the free Favorable, Marginal or Unfavorable rating. 100 is nearly glassy.',
+    title: '0-100 scores, now and ahead',
+    text: 'How good it really is, from 0 to 100, for right now, every forecast day and every hour, on top of the free Favorable, Marginal or Unfavorable rating. 100 is nearly glassy.',
     icon: 'gauge.with.dots.needle.67percent',
     ready: true,
   },
