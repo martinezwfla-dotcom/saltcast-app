@@ -1,12 +1,22 @@
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
-import { ThemedText } from '@/components/themed-text';
-import { Icon } from '@/components/ui';
-import { Colors, Spacing } from '@/constants/theme';
-import { PlanName } from '@/lib/pro';
+import { ThemedText } from "@/components/themed-text";
+import { Icon } from "@/components/ui";
+import { Colors, Spacing } from "@/constants/theme";
+import { PlanName } from "@/lib/pro";
 import {
   addReply,
   ago,
@@ -42,11 +52,22 @@ import {
   type Post,
   type Reply,
   type Report,
-} from '@/lib/social';
-import { usePro } from '@/state/pro';
-import { useSocial } from '@/state/social';
+} from "@/lib/social";
+import { usePro } from "@/state/pro";
+import { useSocial } from "@/state/social";
 
-import { Avatar, Btn, Chip, ErrorText, Field, isTown, Label, Rules, TownInput } from './bits';
+import {
+  Avatar,
+  Btn,
+  Chip,
+  ErrorText,
+  Field,
+  FitPhoto,
+  isTown,
+  Label,
+  Rules,
+  TownInput,
+} from "./bits";
 
 const C = Colors.dark;
 const msg = (e: unknown) => nice((e as Error)?.message ?? String(e));
@@ -54,20 +75,20 @@ const msg = (e: unknown) => nice((e as Error)?.message ?? String(e));
 /* ------------------------------------------------------------------ Sign in */
 
 export function SignInBody({ startError }: { startError?: string | null }) {
-  const [email, setEmail] = useState('');
-  const [step, setStep] = useState<'email' | 'sent'>('email');
-  const [code, setCode] = useState('');
+  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"email" | "sent">("email");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(startError ?? null);
 
   const send = async () => {
     const e = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(e)) return setErr('Please enter your email.');
+    if (!/^\S+@\S+\.\S+$/.test(e)) return setErr("Please enter your email.");
     setBusy(true);
     setErr(null);
     try {
       await sendSignInEmail(e);
-      setStep('sent');
+      setStep("sent");
     } catch (x) {
       setErr(msg(x));
     }
@@ -75,7 +96,7 @@ export function SignInBody({ startError }: { startError?: string | null }) {
   };
 
   const verify = async (c: string) => {
-    if (c.length !== 6) return setErr('Enter the 6 numbers from the email.');
+    if (c.length !== 6) return setErr("Enter the 6 numbers from the email.");
     setBusy(true);
     setErr(null);
     try {
@@ -87,21 +108,29 @@ export function SignInBody({ startError }: { startError?: string | null }) {
     setBusy(false);
   };
 
-  if (step === 'sent') {
+  if (step === "sent") {
     return (
       <View>
         <ThemedText>
-          We sent a sign-in email to <ThemedText style={{ fontWeight: 700 }}>{email.trim()}</ThemedText>.
+          We sent a sign-in email to{" "}
+          <ThemedText style={{ fontWeight: 700 }}>{email.trim()}</ThemedText>.
         </ThemedText>
-        <ThemedText style={{ marginTop: Spacing.two }}>Open it on this iPhone and tap the link. Saltcast opens, signed in.</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
-          It can take a minute. Check spam too. If the email shows a 6-digit code instead, type it here:
+        <ThemedText style={{ marginTop: Spacing.two }}>
+          Open it on this iPhone and tap the link. Saltcast opens, signed in.
+        </ThemedText>
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={{ marginTop: Spacing.two }}
+        >
+          It can take a minute. Check spam too. If the email shows a 6-digit
+          code instead, type it here:
         </ThemedText>
         <Label>Code</Label>
         <Field
           value={code}
           onChangeText={(t) => {
-            const d = t.replace(/\D/g, '').slice(0, 6);
+            const d = t.replace(/\D/g, "").slice(0, 6);
             setCode(d);
             if (d.length === 6) verify(d);
           }}
@@ -115,7 +144,11 @@ export function SignInBody({ startError }: { startError?: string | null }) {
         <View style={st.actions}>
           <Btn title="Sign in" onPress={() => verify(code)} busy={busy} />
           <Btn title="Send a new email" kind="link" onPress={() => send()} />
-          <Btn title="Use a different email" kind="link" onPress={() => setStep('email')} />
+          <Btn
+            title="Use a different email"
+            kind="link"
+            onPress={() => setStep("email")}
+          />
         </View>
       </View>
     );
@@ -123,8 +156,14 @@ export function SignInBody({ startError }: { startError?: string | null }) {
 
   return (
     <View>
-      <ThemedText>Sign in to post, reply and like. No password: we email you a link.</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+      <ThemedText>
+        Sign in to post, reply and like. No password: we email you a link.
+      </ThemedText>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        style={{ marginTop: Spacing.two }}
+      >
         Same account as Salt Social on saltcastflorida.com.
       </ThemedText>
       <Label>Email</Label>
@@ -142,7 +181,12 @@ export function SignInBody({ startError }: { startError?: string | null }) {
       />
       <ErrorText text={err} />
       <View style={st.actions}>
-        <Btn title="Email me a sign-in link" onPress={send} busy={busy} icon="envelope.fill" />
+        <Btn
+          title="Email me a sign-in link"
+          onPress={send}
+          busy={busy}
+          icon="envelope.fill"
+        />
       </View>
     </View>
   );
@@ -150,36 +194,55 @@ export function SignInBody({ startError }: { startError?: string | null }) {
 
 /* ------------------------------------------------------------------ Profile */
 
-export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onSaved: () => void; onReports: () => void }) {
+export function ProfileBody({
+  first,
+  onSaved,
+  onReports,
+}: {
+  first: boolean;
+  onSaved: () => void;
+  onReports: () => void;
+}) {
   const { profile, setProfile, email, signOut } = useSocial();
-  const [name, setName] = useState(profile?.display_name ?? '');
-  const [town, setTown] = useState(profile?.home_spot ?? '');
-  const [follows, setFollows] = useState<BoardId[]>(profile?.follows?.length ? profile.follows : AllBoards);
+  const [name, setName] = useState(profile?.display_name ?? "");
+  const [town, setTown] = useState(profile?.home_spot ?? "");
+  const [follows, setFollows] = useState<BoardId[]>(
+    profile?.follows?.length ? profile.follows : AllBoards,
+  );
   const [agree, setAgree] = useState(!first);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<{ id: string; name: string }[] | null>(null);
+  const [blocked, setBlocked] = useState<{ id: string; name: string }[] | null>(
+    null,
+  );
 
   useEffect(() => {
-    if (!first) loadBlocked().then(setBlocked).catch(() => setBlocked([]));
+    if (!first)
+      loadBlocked()
+        .then(setBlocked)
+        .catch(() => setBlocked([]));
   }, [first]);
 
-  const toggle = (b: BoardId) => setFollows((f) => (f.includes(b) ? f.filter((x) => x !== b) : [...f, b]));
+  const toggle = (b: BoardId) =>
+    setFollows((f) => (f.includes(b) ? f.filter((x) => x !== b) : [...f, b]));
 
   const save = async () => {
     const n = name.trim();
-    if (n.length < 2 || n.length > 30) return setErr('Your name needs 2 to 30 letters.');
-    if (!follows.length) return setErr('Pick at least one board to follow.');
-    if (first && !agree) return setErr('Please agree to the community rules.');
+    if (n.length < 2 || n.length > 30)
+      return setErr("Your name needs 2 to 30 letters.");
+    if (!follows.length) return setErr("Pick at least one board to follow.");
+    if (first && !agree) return setErr("Please agree to the community rules.");
     let home: string | null = null;
     if (town.trim()) {
       home = await isTown(town);
-      if (!home) return setErr('Pick your home town from the list.');
+      if (!home) return setErr("Pick your home town from the list.");
     }
     setBusy(true);
     setErr(null);
     try {
-      setProfile(await saveProfile({ display_name: n, home_spot: home, follows }, first));
+      setProfile(
+        await saveProfile({ display_name: n, home_spot: home, follows }, first),
+      );
       onSaved();
     } catch (x) {
       setErr(msg(x));
@@ -189,18 +252,21 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
 
   const confirmDelete = () =>
     Alert.alert(
-      'Delete your account?',
-      'This deletes your Salt Social account, profile, posts and replies for good. It cannot be undone.',
+      "Delete your account?",
+      "This deletes your Salt Social account, profile, posts and replies for good. It cannot be undone.",
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: "Cancel", style: "cancel" },
         {
-          text: 'Delete account',
-          style: 'destructive',
+          text: "Delete account",
+          style: "destructive",
           onPress: async () => {
             try {
               await deleteAccount();
               setProfile(null);
-              Alert.alert('Account deleted', 'Your Salt Social account and everything you posted are gone.');
+              Alert.alert(
+                "Account deleted",
+                "Your Salt Social account and everything you posted are gone.",
+              );
               onSaved();
             } catch (x) {
               Alert.alert("Couldn't delete", msg(x));
@@ -212,32 +278,67 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
 
   return (
     <View>
-      {first ? <ThemedText>Make your profile. Your name shows on your posts.</ThemedText> : null}
+      {first ? (
+        <ThemedText>
+          Make your profile. Your name shows on your posts.
+        </ThemedText>
+      ) : null}
       <Label>Your name</Label>
-      <Field value={name} onChangeText={setName} placeholder="Captain Tom" maxLength={30} autoCorrect={false} />
+      <Field
+        value={name}
+        onChangeText={setName}
+        placeholder="Captain Tom"
+        maxLength={30}
+        autoCorrect={false}
+      />
       <Label>Home town (optional)</Label>
       <TownInput value={town} onChange={setTown} />
       <Label>Boards you follow</Label>
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginBottom: 6 }}>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        style={{ marginBottom: 6 }}
+      >
         Your feed shows these. You can still open any board.
       </ThemedText>
       <View style={st.wrap}>
         {Boards.map((b) => (
-          <Chip key={b.id} label={b.name} icon={b.icon} on={follows.includes(b.id)} onPress={() => toggle(b.id)} />
+          <Chip
+            key={b.id}
+            label={b.name}
+            icon={b.icon}
+            on={follows.includes(b.id)}
+            onPress={() => toggle(b.id)}
+          />
         ))}
       </View>
       {first ? (
         <>
           <Rules items={RulesText} />
-          <Pressable onPress={() => setAgree(!agree)} style={st.agree} accessibilityRole="switch" accessibilityState={{ checked: agree }}>
-            <Switch value={agree} onValueChange={setAgree} trackColor={{ true: C.accent }} />
-            <ThemedText style={{ flex: 1, fontWeight: 600 }}>I agree to the community rules</ThemedText>
+          <Pressable
+            onPress={() => setAgree(!agree)}
+            style={st.agree}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: agree }}
+          >
+            <Switch
+              value={agree}
+              onValueChange={setAgree}
+              trackColor={{ true: C.accent }}
+            />
+            <ThemedText style={{ flex: 1, fontWeight: 600 }}>
+              I agree to the community rules
+            </ThemedText>
           </Pressable>
         </>
       ) : null}
       <ErrorText text={err} />
       <View style={st.actions}>
-        <Btn title={first ? 'Join Salt Social' : 'Save'} onPress={save} busy={busy} />
+        <Btn
+          title={first ? "Join Salt Social" : "Save"}
+          onPress={save}
+          busy={busy}
+        />
       </View>
 
       {!first ? (
@@ -248,8 +349,17 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
               Signed in as {email}
             </ThemedText>
           ) : null}
-          {profile?.is_admin ? <Btn title="Open reports (admin)" kind="ghost" icon="flag.fill" onPress={onReports} /> : null}
-          <ThemedText style={[st.h, { marginTop: Spacing.three }]}>People you blocked</ThemedText>
+          {profile?.is_admin ? (
+            <Btn
+              title="Open reports (admin)"
+              kind="ghost"
+              icon="flag.fill"
+              onPress={onReports}
+            />
+          ) : null}
+          <ThemedText style={[st.h, { marginTop: Spacing.three }]}>
+            People you blocked
+          </ThemedText>
           {blocked === null ? (
             <ActivityIndicator color={C.accent} />
           ) : blocked.length ? (
@@ -280,7 +390,11 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
                 onSaved();
               }}
             />
-            <Btn title="Delete my account" kind="danger" onPress={confirmDelete} />
+            <Btn
+              title="Delete my account"
+              kind="danger"
+              onPress={confirmDelete}
+            />
           </View>
         </View>
       ) : null}
@@ -302,35 +416,44 @@ export function ComposeBody({
   const { profile } = useSocial();
   const { limits } = usePro();
   const [board, setBoard] = useState<BoardId>(defaultBoard);
-  const [town, setTown] = useState('');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [town, setTown] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
-  const [photos, setPhotos] = useState<{ uri: string; width: number; height: number }[]>([]);
+  const [photos, setPhotos] = useState<
+    { uri: string; width: number; height: number }[]
+  >([]);
   const [step, setStep] = useState<string | null>(null);
   const limited = Number.isFinite(limits.socialPostsPerWeek);
 
   useEffect(() => {
-    if (limited) postsThisWeek().then(setUsed).catch(() => setUsed(0));
+    if (limited)
+      postsThisWeek()
+        .then(setUsed)
+        .catch(() => setUsed(0));
   }, [limited]);
-  const left = limited && used !== null ? Math.max(0, limits.socialPostsPerWeek - used) : null;
+  const left =
+    limited && used !== null
+      ? Math.max(0, limits.socialPostsPerWeek - used)
+      : null;
 
   const pick = async () => {
     setErr(null);
     const r = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       selectionLimit: MaxPhotos - photos.length,
       quality: 1,
       exif: false,
     });
     if (r.canceled) return;
-    setStep('Getting photos ready…');
+    setStep("Getting photos ready…");
     try {
       const out: typeof photos = [];
-      for (const a of r.assets.slice(0, MaxPhotos - photos.length)) out.push(await shrinkPhoto(a.uri));
+      for (const a of r.assets.slice(0, MaxPhotos - photos.length))
+        out.push(await shrinkPhoto(a.uri));
       setPhotos((p) => [...p, ...out].slice(0, MaxPhotos));
     } catch {
       setErr("Couldn't open that photo. Try another one.");
@@ -339,23 +462,38 @@ export function ComposeBody({
   };
 
   const post = async () => {
-    if (title.trim().length < 3) return setErr('Give it a title (3 letters or more).');
-    if (!body.trim() && !photos.length) return setErr('Write something or add a photo first.');
-    let place = '';
+    if (title.trim().length < 3)
+      return setErr("Give it a title (3 letters or more).");
+    if (!body.trim() && !photos.length)
+      return setErr("Write something or add a photo first.");
+    let place = "";
     if (town.trim()) {
-      place = (await isTown(town)) ?? '';
-      if (!place) return setErr('Pick the town from the list, or leave Where empty.');
+      place = (await isTown(town)) ?? "";
+      if (!place)
+        return setErr("Pick the town from the list, or leave Where empty.");
     }
     setBusy(true);
     setErr(null);
     const uploaded: string[] = [];
     try {
       for (let i = 0; i < photos.length; i++) {
-        setStep(photos.length > 1 ? `Uploading photo ${i + 1} of ${photos.length}…` : 'Uploading photo…');
+        setStep(
+          photos.length > 1
+            ? `Uploading photo ${i + 1} of ${photos.length}…`
+            : "Uploading photo…",
+        );
         uploaded.push(await uploadPhoto(photos[i].uri));
       }
-      setStep('Posting…');
-      onPosted(await createPost({ activity: board, place, title, body, photos: uploaded }));
+      setStep("Posting…");
+      onPosted(
+        await createPost({
+          activity: board,
+          place,
+          title,
+          body,
+          photos: uploaded,
+        }),
+      );
     } catch (x) {
       deletePhotos(uploaded); // don't leave photos behind when the post didn't go up
       setErr(msg(x));
@@ -368,9 +506,12 @@ export function ComposeBody({
     return (
       <View style={{ gap: Spacing.three }}>
         <ThemedText>
-          You&apos;ve made {limits.socialPostsPerWeek} posts this week, the most on the free plan. You can still reply and like.
+          You&apos;ve made {limits.socialPostsPerWeek} posts this week, the most
+          on the free plan. You can still reply and like.
         </ThemedText>
-        <ThemedText themeColor="textSecondary">{PlanName} members post as often as they like.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {PlanName} members post as often as they like.
+        </ThemedText>
         <Btn title={`See ${PlanName}`} icon="star.fill" onPress={onUpgrade} />
       </View>
     );
@@ -381,13 +522,32 @@ export function ComposeBody({
       <Label>Board</Label>
       <View style={st.wrap}>
         {Boards.map((b) => (
-          <Chip key={b.id} label={b.name} icon={b.icon} on={board === b.id} onPress={() => setBoard(b.id)} />
+          <Chip
+            key={b.id}
+            label={b.name}
+            icon={b.icon}
+            on={board === b.id}
+            onPress={() => setBoard(b.id)}
+          />
         ))}
       </View>
       <Label>Where (optional)</Label>
-      <TownInput value={town} onChange={setTown} placeholder={profile?.home_spot ? `e.g. ${placeName(profile.home_spot)}` : 'Type a Florida town'} />
+      <TownInput
+        value={town}
+        onChange={setTown}
+        placeholder={
+          profile?.home_spot
+            ? `e.g. ${placeName(profile.home_spot)}`
+            : "Type a Florida town"
+        }
+      />
       <Label>Title</Label>
-      <Field value={title} onChangeText={setTitle} placeholder="Snook biting at the inlet" maxLength={120} />
+      <Field
+        value={title}
+        onChangeText={setTitle}
+        placeholder="Snook biting at the inlet"
+        maxLength={120}
+      />
       <Label>Your post</Label>
       <Field
         value={body}
@@ -400,19 +560,30 @@ export function ComposeBody({
       <View style={st.thumbs}>
         {photos.map((ph, i) => (
           <View key={ph.uri} style={st.thumbWrap}>
-            <Image source={{ uri: ph.uri }} style={st.thumb} contentFit="cover" />
+            <Image
+              source={{ uri: ph.uri }}
+              style={st.thumb}
+              contentFit="cover"
+            />
             <Pressable
               onPress={() => setPhotos((l) => l.filter((_, j) => j !== i))}
               style={st.thumbX}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Remove photo">
+              accessibilityLabel="Remove photo"
+            >
               <Icon name="xmark" size={12} color={C.text} />
             </Pressable>
           </View>
         ))}
         {photos.length < MaxPhotos ? (
-          <Pressable onPress={pick} disabled={busy} style={st.addPhoto} accessibilityRole="button" accessibilityLabel="Add photos">
+          <Pressable
+            onPress={pick}
+            disabled={busy}
+            style={st.addPhoto}
+            accessibilityRole="button"
+            accessibilityLabel="Add photos"
+          >
             <Icon name="photo.badge.plus" size={26} />
             <ThemedText type="smallBold" themeColor="accent">
               Add photos
@@ -427,12 +598,22 @@ export function ComposeBody({
         </View>
       ) : null}
       {left !== null ? (
-        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
-          Free plan: {left} of {limits.socialPostsPerWeek} posts left this week. Replies are unlimited.
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={{ marginTop: Spacing.two }}
+        >
+          Free plan: {left} of {limits.socialPostsPerWeek} posts left this week.
+          Replies are unlimited.
         </ThemedText>
       ) : null}
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
-        Keep it friendly and clean. Conditions posts are opinions, not safety advice.
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        style={{ marginTop: Spacing.two }}
+      >
+        Keep it friendly and clean. Conditions posts are opinions, not safety
+        advice.
       </ThemedText>
       <ErrorText text={err} />
       <View style={st.actions}>
@@ -444,9 +625,21 @@ export function ComposeBody({
 
 /* ------------------------------------------------------------------ One post */
 
-const Reasons = ['Spam or selling', 'Rude, hateful or bullying', 'Adult content', 'Dangerous advice', 'Private info', 'Something else'];
+const Reasons = [
+  "Spam or selling",
+  "Rude, hateful or bullying",
+  "Adult content",
+  "Dangerous advice",
+  "Private info",
+  "Something else",
+];
 
-type Target = { kind: 'post' | 'reply'; id: number; author: string; name: string };
+type Target = {
+  kind: "post" | "reply";
+  id: number;
+  author: string;
+  name: string;
+};
 
 export function PostBody({
   id,
@@ -461,9 +654,13 @@ export function PostBody({
   onGone: () => void;
 }) {
   const { userId, profile } = useSocial();
-  const [data, setData] = useState<{ post: Post | null; replies: Reply[]; liked: boolean } | null>(null);
+  const [data, setData] = useState<{
+    post: Post | null;
+    replies: Reply[];
+    liked: boolean;
+  } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [reply, setReply] = useState('');
+  const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState<Target | null>(null);
   const [reported, setReported] = useState<Target | null>(null);
@@ -485,14 +682,23 @@ export function PostBody({
   }, [id]);
 
   if (reporting) {
-    return <ReportForm target={reporting} onCancel={() => setReporting(null)} onSent={() => (setReported(reporting), setReporting(null))} />;
+    return (
+      <ReportForm
+        target={reporting}
+        onCancel={() => setReporting(null)}
+        onSent={() => (setReported(reporting), setReporting(null))}
+      />
+    );
   }
   if (reported) {
     return (
       <View style={{ gap: Spacing.three }}>
-        <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>Thanks for reporting.</ThemedText>
+        <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>
+          Thanks for reporting.
+        </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Saltcast reviews every report and removes what breaks the rules. Posts reported by 3 people are hidden right away.
+          Saltcast reviews every report and removes what breaks the rules. Posts
+          reported by 3 people are hidden right away.
         </ThemedText>
         {reported.author !== userId ? (
           <Btn
@@ -502,7 +708,7 @@ export function PostBody({
             onPress={async () => {
               await block(reported.author).catch(() => {});
               onChanged();
-              if (reported.kind === 'post') onGone();
+              if (reported.kind === "post") onGone();
               else {
                 setReported(null);
                 load();
@@ -516,61 +722,90 @@ export function PostBody({
   }
 
   if (err) return <ErrorText text={err} />;
-  if (!data) return <ActivityIndicator color={C.accent} style={{ marginTop: Spacing.five }} />;
+  if (!data)
+    return (
+      <ActivityIndicator color={C.accent} style={{ marginTop: Spacing.five }} />
+    );
   const p = data.post;
-  if (!p) return <ThemedText themeColor="textSecondary">This post was removed.</ThemedText>;
+  if (!p)
+    return (
+      <ThemedText themeColor="textSecondary">This post was removed.</ThemedText>
+    );
   const mine = p.author === userId;
 
   const doBlock = (author: string, name: string) =>
     need(() =>
-      Alert.alert(`Block ${name}?`, "You won't see their posts or replies anymore. You can unblock them in your profile.", [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(
+        `Block ${name}?`,
+        "You won't see their posts or replies anymore. You can unblock them in your profile.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Block",
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await block(author);
+                onChanged();
+                if (author === p.author) onGone();
+                else load();
+              } catch (x) {
+                Alert.alert("Couldn't block", msg(x));
+              }
+            },
+          },
+        ],
+      ),
+    );
+
+  const doDelete = (kind: "post" | "reply", rid: number) =>
+    Alert.alert(
+      kind === "post" ? "Delete this post?" : "Delete this reply?",
+      "This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
         {
-          text: 'Block',
-          style: 'destructive',
+          text: "Delete",
+          style: "destructive",
           onPress: async () => {
             try {
-              await block(author);
+              await deleteItem(kind, rid, kind === "post" ? p.photos : null);
               onChanged();
-              if (author === p.author) onGone();
+              if (kind === "post") onGone();
               else load();
             } catch (x) {
-              Alert.alert("Couldn't block", msg(x));
+              Alert.alert("Couldn't delete", msg(x));
             }
           },
         },
-      ]),
+      ],
     );
 
-  const doDelete = (kind: 'post' | 'reply', rid: number) =>
-    Alert.alert(kind === 'post' ? 'Delete this post?' : 'Delete this reply?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteItem(kind, rid, kind === 'post' ? p.photos : null);
-            onChanged();
-            if (kind === 'post') onGone();
-            else load();
-          } catch (x) {
-            Alert.alert("Couldn't delete", msg(x));
-          }
-        },
-      },
-    ]);
-
   const doBan = (author: string, name: string) =>
-    Alert.alert(`Ban ${name}?`, 'They can still read but can no longer post, reply or like.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Ban', style: 'destructive', onPress: () => ban(author).then(() => Alert.alert('Banned', `${name} can no longer post.`)).catch((x) => Alert.alert("Couldn't ban", msg(x))) },
-    ]);
+    Alert.alert(
+      `Ban ${name}?`,
+      "They can still read but can no longer post, reply or like.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Ban",
+          style: "destructive",
+          onPress: () =>
+            ban(author)
+              .then(() => Alert.alert("Banned", `${name} can no longer post.`))
+              .catch((x) => Alert.alert("Couldn't ban", msg(x))),
+        },
+      ],
+    );
 
   const like = () =>
     need(async () => {
       const on = !data.liked;
-      setData({ ...data, liked: on, post: { ...p, like_count: p.like_count + (on ? 1 : -1) } });
+      setData({
+        ...data,
+        liked: on,
+        post: { ...p, like_count: p.like_count + (on ? 1 : -1) },
+      });
       try {
         await setLike(p.id, on);
         onChanged();
@@ -585,7 +820,7 @@ export function PostBody({
       setBusy(true);
       try {
         await addReply(p.id, reply);
-        setReply('');
+        setReply("");
         onChanged();
         await load();
       } catch (x) {
@@ -612,31 +847,92 @@ export function PostBody({
       {p.photos?.length ? (
         <View style={{ gap: Spacing.two, marginTop: Spacing.three }}>
           {p.photos.map((ph, i) => (
-            <Pressable key={ph} onPress={() => setViewer(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1}, tap to enlarge`}>
-              <Image source={{ uri: photoUrl(ph) }} style={st.photo} contentFit="cover" transition={150} />
+            <Pressable
+              key={ph}
+              onPress={() => setViewer(i)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Photo ${i + 1}, tap to enlarge`}
+            >
+              <FitPhoto uri={photoUrl(ph)} radius={12} />
             </Pressable>
           ))}
         </View>
       ) : null}
-      {viewer !== null && p.photos?.length ? <PhotoViewer photos={p.photos} start={viewer} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && p.photos?.length ? (
+        <PhotoViewer
+          photos={p.photos}
+          start={viewer}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
 
       <View style={st.tools}>
-        <Pressable onPress={like} style={st.likeBtn} accessibilityRole="button" accessibilityState={{ selected: data.liked }} accessibilityLabel="Like">
-          <Icon name={data.liked ? 'hand.thumbsup.fill' : 'hand.thumbsup'} size={18} color={data.liked ? C.accent : C.textSecondary} />
-          <ThemedText style={{ color: data.liked ? C.accent : C.textSecondary, fontWeight: 700 }}>{p.like_count}</ThemedText>
+        <Pressable
+          onPress={like}
+          style={st.likeBtn}
+          accessibilityRole="button"
+          accessibilityState={{ selected: data.liked }}
+          accessibilityLabel="Like"
+        >
+          <Icon
+            name={data.liked ? "hand.thumbsup.fill" : "hand.thumbsup"}
+            size={18}
+            color={data.liked ? C.accent : C.textSecondary}
+          />
+          <ThemedText
+            style={{
+              color: data.liked ? C.accent : C.textSecondary,
+              fontWeight: 700,
+            }}
+          >
+            {p.like_count}
+          </ThemedText>
         </Pressable>
         <View style={{ flex: 1 }} />
-        <Btn title="Report" kind="link" onPress={() => need(() => setReporting({ kind: 'post', id: p.id, author: p.author, name: p.display_name }))} />
-        {!mine ? <Btn title="Block" kind="link" onPress={() => doBlock(p.author, p.display_name)} /> : null}
-        {mine || admin ? <Btn title="Delete" kind="linkDanger" onPress={() => doDelete('post', p.id)} /> : null}
-        {admin && !mine ? <Btn title="Ban" kind="linkDanger" onPress={() => doBan(p.author, p.display_name)} /> : null}
+        <Btn
+          title="Report"
+          kind="link"
+          onPress={() =>
+            need(() =>
+              setReporting({
+                kind: "post",
+                id: p.id,
+                author: p.author,
+                name: p.display_name,
+              }),
+            )
+          }
+        />
+        {!mine ? (
+          <Btn
+            title="Block"
+            kind="link"
+            onPress={() => doBlock(p.author, p.display_name)}
+          />
+        ) : null}
+        {mine || admin ? (
+          <Btn
+            title="Delete"
+            kind="linkDanger"
+            onPress={() => doDelete("post", p.id)}
+          />
+        ) : null}
+        {admin && !mine ? (
+          <Btn
+            title="Ban"
+            kind="linkDanger"
+            onPress={() => doBan(p.author, p.display_name)}
+          />
+        ) : null}
       </View>
 
       <ThemedText style={[st.h, { marginTop: Spacing.three }]}>
-        {data.replies.length ? `${data.replies.length} ${data.replies.length === 1 ? 'reply' : 'replies'}` : 'No replies yet'}
+        {data.replies.length
+          ? `${data.replies.length} ${data.replies.length === 1 ? "reply" : "replies"}`
+          : "No replies yet"}
       </ThemedText>
       {data.replies.map((r) => {
-        const rn = r.profiles?.display_name ?? 'Someone';
+        const rn = r.profiles?.display_name ?? "Someone";
         const rMine = r.author === userId;
         return (
           <View key={r.id} style={st.reply}>
@@ -652,35 +948,97 @@ export function PostBody({
             </ThemedText>
             <View style={[st.tools, { marginTop: 0 }]}>
               <View style={{ flex: 1 }} />
-              <Btn title="Report" kind="link" onPress={() => need(() => setReporting({ kind: 'reply', id: r.id, author: r.author, name: rn }))} />
-              {!rMine ? <Btn title="Block" kind="link" onPress={() => doBlock(r.author, rn)} /> : null}
-              {rMine || admin ? <Btn title="Delete" kind="linkDanger" onPress={() => doDelete('reply', r.id)} /> : null}
+              <Btn
+                title="Report"
+                kind="link"
+                onPress={() =>
+                  need(() =>
+                    setReporting({
+                      kind: "reply",
+                      id: r.id,
+                      author: r.author,
+                      name: rn,
+                    }),
+                  )
+                }
+              />
+              {!rMine ? (
+                <Btn
+                  title="Block"
+                  kind="link"
+                  onPress={() => doBlock(r.author, rn)}
+                />
+              ) : null}
+              {rMine || admin ? (
+                <Btn
+                  title="Delete"
+                  kind="linkDanger"
+                  onPress={() => doDelete("reply", r.id)}
+                />
+              ) : null}
             </View>
           </View>
         );
       })}
 
       <Label>Reply</Label>
-      <Field value={reply} onChangeText={setReply} multiline maxLength={2000} placeholder={userId ? 'Write a reply' : 'Sign in to reply'} style={{ minHeight: 90 }} />
+      <Field
+        value={reply}
+        onChangeText={setReply}
+        multiline
+        maxLength={2000}
+        placeholder={userId ? "Write a reply" : "Sign in to reply"}
+        style={{ minHeight: 90 }}
+      />
       <View style={st.actions}>
-        <Btn title="Send reply" onPress={send} busy={busy} disabled={!!userId && !reply.trim()} icon="arrowshape.turn.up.left.fill" />
+        <Btn
+          title="Send reply"
+          onPress={send}
+          busy={busy}
+          disabled={!!userId && !reply.trim()}
+          icon="arrowshape.turn.up.left.fill"
+        />
       </View>
     </View>
   );
 }
 
 /** Full-screen photos, swipe between them. */
-function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: number; onClose: () => void }) {
+function PhotoViewer({
+  photos,
+  start,
+  onClose,
+}: {
+  photos: string[];
+  start: number;
+  onClose: () => void;
+}) {
   const { width, height } = useWindowDimensions();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={st.viewer}>
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: start * width, y: 0 }}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          contentOffset={{ x: start * width, y: 0 }}
+        >
           {photos.map((ph) => (
-            <Image key={ph} source={{ uri: photoUrl(ph) }} style={{ width, height }} contentFit="contain" />
+            <Image
+              key={ph}
+              source={{ uri: photoUrl(ph) }}
+              style={{ width, height }}
+              contentFit="contain"
+            />
           ))}
         </ScrollView>
-        <Pressable onPress={onClose} style={st.viewerX} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo">
+        <Pressable
+          onPress={onClose}
+          style={st.viewerX}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo"
+        >
           <Icon name="xmark" size={20} color="#fff" />
         </Pressable>
         {photos.length > 1 ? (
@@ -693,16 +1051,28 @@ function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: numb
   );
 }
 
-function ReportForm({ target, onCancel, onSent }: { target: Target; onCancel: () => void; onSent: () => void }) {
+function ReportForm({
+  target,
+  onCancel,
+  onSent,
+}: {
+  target: Target;
+  onCancel: () => void;
+  onSent: () => void;
+}) {
   const [reason, setReason] = useState<string | null>(null);
-  const [more, setMore] = useState('');
+  const [more, setMore] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const send = async () => {
-    if (!reason) return setErr('Pick a reason.');
+    if (!reason) return setErr("Pick a reason.");
     setBusy(true);
     try {
-      await report(target.kind, target.id, (reason + (more.trim() ? `: ${more.trim()}` : '')).slice(0, 300));
+      await report(
+        target.kind,
+        target.id,
+        (reason + (more.trim() ? `: ${more.trim()}` : "")).slice(0, 300),
+      );
       onSent();
     } catch (x) {
       setErr(msg(x));
@@ -711,17 +1081,29 @@ function ReportForm({ target, onCancel, onSent }: { target: Target; onCancel: ()
   };
   return (
     <View>
-      <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>Report this {target.kind === 'post' ? 'post' : 'reply'}</ThemedText>
+      <ThemedText style={{ fontWeight: 700, fontSize: 18 }}>
+        Report this {target.kind === "post" ? "post" : "reply"}
+      </ThemedText>
       <ThemedText themeColor="textSecondary" style={{ marginTop: 4 }}>
         What&apos;s wrong with it?
       </ThemedText>
       <View style={[st.wrap, { marginTop: Spacing.three }]}>
         {Reasons.map((r) => (
-          <Chip key={r} label={r} on={reason === r} onPress={() => setReason(r)} />
+          <Chip
+            key={r}
+            label={r}
+            on={reason === r}
+            onPress={() => setReason(r)}
+          />
         ))}
       </View>
       <Label>More details (optional)</Label>
-      <Field value={more} onChangeText={setMore} maxLength={250} placeholder="Anything we should know" />
+      <Field
+        value={more}
+        onChangeText={setMore}
+        maxLength={250}
+        placeholder="Anything we should know"
+      />
       <ErrorText text={err} />
       <View style={st.actions}>
         <Btn title="Send report" onPress={send} busy={busy} icon="flag.fill" />
@@ -745,18 +1127,30 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
 
   if (err) return <ErrorText text={err} />;
   if (!list) return <ActivityIndicator color={C.accent} />;
-  if (!list.length) return <ThemedText themeColor="textSecondary">No open reports. All clear.</ThemedText>;
+  if (!list.length)
+    return (
+      <ThemedText themeColor="textSecondary">
+        No open reports. All clear.
+      </ThemedText>
+    );
 
   return (
     <View style={{ gap: Spacing.three }}>
       {list.map((r) => {
-        const kind: 'post' | 'reply' = r.reply_id ? 'reply' : 'post';
-        const item = kind === 'post' ? r.posts : r.replies;
-        const text = r.posts ? `${r.posts.title}\n${r.posts.body}` : (r.replies?.body ?? '(already deleted)');
+        const kind: "post" | "reply" = r.reply_id ? "reply" : "post";
+        const item = kind === "post" ? r.posts : r.replies;
+        const text = r.posts
+          ? `${r.posts.title}\n${r.posts.body}`
+          : (r.replies?.body ?? "(already deleted)");
         const done = async (remove: boolean) => {
           try {
             if (item) {
-              if (remove) await deleteItem(kind, item.id, kind === 'post' ? r.posts?.photos : null);
+              if (remove)
+                await deleteItem(
+                  kind,
+                  item.id,
+                  kind === "post" ? r.posts?.photos : null,
+                );
               else if (item.hidden) await unhide(kind, item.id);
             }
             await closeReport(r.id);
@@ -770,7 +1164,7 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
           <View key={r.id} style={st.reply}>
             <ThemedText type="smallBold" style={{ color: C.maybe }}>
               {r.reason} · {ago(r.created_at)}
-              {item?.hidden ? ' · hidden' : ''}
+              {item?.hidden ? " · hidden" : ""}
             </ThemedText>
             <ThemedText numberOfLines={5} style={{ marginTop: 4 }}>
               {text}
@@ -778,14 +1172,40 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
             {r.posts?.photos?.length ? (
               <View style={[st.thumbs, { marginTop: Spacing.two }]}>
                 {r.posts.photos.map((ph) => (
-                  <Image key={ph} source={{ uri: photoUrl(ph) }} style={st.thumb} contentFit="cover" />
+                  <Image
+                    key={ph}
+                    source={{ uri: photoUrl(ph) }}
+                    style={st.thumb}
+                    contentFit="cover"
+                  />
                 ))}
               </View>
             ) : null}
             <View style={st.actions}>
-              <Btn small title="Keep" kind="ghost" onPress={() => done(false)} />
-              <Btn small title="Remove" kind="danger" onPress={() => done(true)} />
-              {item ? <Btn small title="Ban author" kind="danger" onPress={() => ban(item.author).then(() => Alert.alert('Banned')).catch((x) => Alert.alert("Couldn't ban", msg(x)))} /> : null}
+              <Btn
+                small
+                title="Keep"
+                kind="ghost"
+                onPress={() => done(false)}
+              />
+              <Btn
+                small
+                title="Remove"
+                kind="danger"
+                onPress={() => done(true)}
+              />
+              {item ? (
+                <Btn
+                  small
+                  title="Ban author"
+                  kind="danger"
+                  onPress={() =>
+                    ban(item.author)
+                      .then(() => Alert.alert("Banned"))
+                      .catch((x) => Alert.alert("Couldn't ban", msg(x)))
+                  }
+                />
+              ) : null}
             </View>
           </View>
         );
@@ -797,7 +1217,10 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
 export function Tag({ text, outline }: { text: string; outline?: boolean }) {
   return (
     <View style={[st.tag, outline && st.tagOutline]}>
-      <ThemedText type="small" style={{ fontWeight: 600, color: outline ? C.textSecondary : C.text }}>
+      <ThemedText
+        type="small"
+        style={{ fontWeight: 600, color: outline ? C.textSecondary : C.text }}
+      >
         {text}
       </ThemedText>
     </View>
@@ -805,26 +1228,121 @@ export function Tag({ text, outline }: { text: string; outline?: boolean }) {
 }
 
 export const st = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  agree: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
-  section: { marginTop: Spacing.five, paddingTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, gap: Spacing.two },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: Spacing.two,
+    marginTop: Spacing.three,
+  },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  agree: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    marginTop: Spacing.three,
+  },
+  section: {
+    marginTop: Spacing.five,
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
+    gap: Spacing.two,
+  },
   h: { fontWeight: 700, fontSize: 17 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  title: { fontSize: 20, lineHeight: 26, fontWeight: 800, marginTop: Spacing.three, marginBottom: Spacing.two },
-  tools: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: Spacing.three },
-  likeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 12 },
-  reply: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingVertical: Spacing.two },
-  tag: { backgroundColor: C.backgroundSelected, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 1 },
-  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  row: { flexDirection: "row", alignItems: "center" },
+  meta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    flexWrap: "wrap",
+  },
+  title: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: 800,
+    marginTop: Spacing.three,
+    marginBottom: Spacing.two,
+  },
+  tools: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
+    marginTop: Spacing.three,
+  },
+  likeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingRight: 12,
+  },
+  reply: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.border,
+    paddingVertical: Spacing.two,
+  },
+  tag: {
+    backgroundColor: C.backgroundSelected,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 1,
+  },
+  thumbs: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   thumbWrap: { width: 76, height: 76 },
-  thumb: { width: 76, height: 76, borderRadius: 10, backgroundColor: C.backgroundElement },
-  thumbX: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: C.backgroundSelected, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-  addPhoto: { width: 76, height: 76, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.accent, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: C.backgroundElement },
-  viewer: { flex: 1, backgroundColor: '#000' },
-  viewerX: { position: 'absolute', top: 56, right: 18, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  viewerHint: { position: 'absolute', bottom: 48, alignSelf: 'center', color: '#fff', opacity: 0.8 },
-  tagOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.border },
+  thumb: {
+    width: 76,
+    height: 76,
+    borderRadius: 10,
+    backgroundColor: C.backgroundElement,
+  },
+  thumbX: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: C.backgroundSelected,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addPhoto: {
+    width: 76,
+    height: 76,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: C.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  viewer: { flex: 1, backgroundColor: "#000" },
+  viewerX: {
+    position: "absolute",
+    top: 56,
+    right: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewerHint: {
+    position: "absolute",
+    bottom: 48,
+    alignSelf: "center",
+    color: "#fff",
+    opacity: 0.8,
+  },
+  tagOutline: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: C.border,
+  },
 });
