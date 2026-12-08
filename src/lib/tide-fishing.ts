@@ -24,7 +24,7 @@ const Hour = 3600 * 1000;
 const dayKey = (t: number, offset: number) => new Date(t + offset * 1000).toISOString().slice(0, 10);
 
 /**
- * Fish feed best while the tide is moving. For today and the next two days, lists the incoming and
+ * Fish feed best while the tide is moving. For the next `days` days (3 free, 7 with Saltcast Local), lists the incoming and
  * outgoing stretches in daylight, skipping about an hour of slack water around each high and low,
  * and rates each by its roughest hour for fishing.
  */
@@ -45,8 +45,9 @@ export function tideFishing(forecast: Forecast, spot: Spot, now: number, days = 
   }
 
   const out: TideDay[] = [];
-  for (const [k, { rise, set }] of [...daylight.entries()].slice(0, days)) {
-    if (set < now) continue;
+  // Days whose daylight is over are skipped before counting, so the evening still shows the full span ahead.
+  const ahead = [...daylight.entries()].filter(([, d]) => d.set >= now).slice(0, days);
+  for (const [k, { rise, set }] of ahead) {
     const stretches: TideStretch[] = [];
     for (let i = 0; i < tides.length - 1; i++) {
       const a0 = tides[i];

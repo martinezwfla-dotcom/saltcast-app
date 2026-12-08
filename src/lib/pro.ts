@@ -66,7 +66,7 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
   },
   {
     title: 'Best times for the week',
-    text: 'The best hours for the next 7 days instead of 72 hours.',
+    text: 'The best hours and best fishing times (moving tides) for the next 7 days instead of 72 hours.',
     icon: 'clock.fill',
     ready: true,
   },
