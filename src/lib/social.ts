@@ -40,11 +40,26 @@ export const boardFor = (a: ActivityId): BoardId => (a === 'paddling' ? 'paddle'
 
 /** The website's spot ids (posts made there store these). Other towns are stored by name. */
 const SiteSpots: [string, string][] = [
-  ['cdk', 'Cedar Key'], ['clw', 'Clearwater Beach'], ['tpa', 'Tampa Bay / St. Pete'], ['srq', 'Sarasota / Siesta Key'],
-  ['bgr', 'Boca Grande'], ['fmb', 'Fort Myers Beach'], ['npl', 'Naples'], ['kwt', 'Key West'], ['mth', 'Marathon'],
-  ['isl', 'Islamorada'], ['mia', 'Miami / Biscayne'], ['jup', 'Jupiter Inlet'], ['seb', 'Sebastian Inlet'],
-  ['mlb', 'Melbourne Beach'], ['coc', 'Cocoa Beach'], ['nsb', 'New Smyrna Beach'], ['sta', 'St. Augustine'],
-  ['jax', 'Jacksonville Beach'], ['dst', 'Destin / Pensacola'], ['pcb', 'Panama City Beach'],
+  ['cdk', 'Cedar Key'],
+  ['clw', 'Clearwater Beach'],
+  ['tpa', 'Tampa Bay / St. Pete'],
+  ['srq', 'Sarasota / Siesta Key'],
+  ['bgr', 'Boca Grande'],
+  ['fmb', 'Fort Myers Beach'],
+  ['npl', 'Naples'],
+  ['kwt', 'Key West'],
+  ['mth', 'Marathon'],
+  ['isl', 'Islamorada'],
+  ['mia', 'Miami / Biscayne'],
+  ['jup', 'Jupiter Inlet'],
+  ['seb', 'Sebastian Inlet'],
+  ['mlb', 'Melbourne Beach'],
+  ['coc', 'Cocoa Beach'],
+  ['nsb', 'New Smyrna Beach'],
+  ['sta', 'St. Augustine'],
+  ['jax', 'Jacksonville Beach'],
+  ['dst', 'Destin / Pensacola'],
+  ['pcb', 'Panama City Beach'],
 ];
 /** Name to show for a post's place (a site spot id or a town name). */
 export function placeName(v: string | null | undefined): string {
@@ -186,7 +201,8 @@ export function nice(m: string): string {
   if (/duplicate key.*profiles_name/i.test(m)) return 'That name is taken. Please pick another.';
   if (/(expired|invalid)/i.test(m) && /(otp|token|code|link)/i.test(m)) return "That code or link didn't work. Send a new one.";
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
-  if (/network request failed|failed to fetch|timed out|aborted/i.test(m)) return "Couldn't reach Salt Social. Check your connection and try again.";
+  if (/network request failed|failed to fetch|timed out|aborted/i.test(m))
+    return "Couldn't reach Salt Social. Check your connection and try again.";
   if (/row-level security/i.test(m)) return "You can't do that.";
   return m.replace(/^.*?:\s*(Please)/, '$1');
 }
@@ -210,7 +226,10 @@ async function readError(r: Response): Promise<Error> {
   return new Error(nice(m));
 }
 
-function sessionFrom(j: { access_token: string; refresh_token: string; expires_in?: number; expires_at?: number; user?: Session['user'] }, user?: Session['user']): Session {
+function sessionFrom(
+  j: { access_token: string; refresh_token: string; expires_in?: number; expires_at?: number; user?: Session['user'] },
+  user?: Session['user'],
+): Session {
   const now = Math.floor(Date.now() / 1000);
   return {
     access_token: j.access_token,
@@ -295,7 +314,11 @@ export async function handleAuthUrl(url: string | null | undefined): Promise<nul
     if (k) p[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' '));
   }
   if (p.error_description || p.error) {
-    return { error: /expired|invalid/i.test(p.error_description ?? '') ? 'That sign-in link has expired or was already used. Send a new one.' : nice(p.error_description || p.error) };
+    return {
+      error: /expired|invalid/i.test(p.error_description ?? '')
+        ? 'That sign-in link has expired or was already used. Send a new one.'
+        : nice(p.error_description || p.error),
+    };
   }
   if (!p.access_token || !p.refresh_token) return null;
   try {
@@ -335,12 +358,20 @@ async function db<T>(
   const headers: Record<string, string> = { apikey: SB_KEY, Authorization: `Bearer ${t ?? SB_KEY}`, Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.prefer) headers.Prefer = opts.prefer;
-  let r = await call(`${SB_URL}/rest/v1/${path}`, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+  let r = await call(`${SB_URL}/rest/v1/${path}`, {
+    method: opts.method ?? 'GET',
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
   if (r.status === 401 && t) {
     // Token ran out between checks: refresh once and retry.
     const s = await refresh();
     headers.Authorization = `Bearer ${s?.access_token ?? SB_KEY}`;
-    r = await call(`${SB_URL}/rest/v1/${path}`, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    r = await call(`${SB_URL}/rest/v1/${path}`, {
+      method: opts.method ?? 'GET',
+      headers,
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    });
   }
   if (!r.ok) throw await readError(r);
   const text = await r.text();
@@ -356,11 +387,33 @@ export async function loadProfile(): Promise<Profile | null> {
   return rows[0] ?? null;
 }
 
-export async function saveProfile(p: { display_name: string; home_spot: string | null; follows: BoardId[] }, first: boolean): Promise<Profile> {
+/**
+ * True when someone else already uses this name (any capitals), checked as you type. The database also refuses a
+ * taken name on save (unique index on lower(display_name)), so this is just the early heads-up.
+ */
+export async function nameTaken(name: string): Promise<boolean> {
+  const n = name.trim().replace(/\s+/g, ' ');
+  if (n.length < 2 || /[*%,()"]/.test(n)) return false; // characters the quick check can't match; save still checks
+  const pat = n.replace(/\\/g, '\\\\').replace(/_/g, '\\_');
+  const me = currentUserId();
+  const rows = await db<{ id: string }[]>(
+    `profiles?select=id&display_name=ilike.${encodeURIComponent(pat)}${me ? `&id=neq.${me}` : ''}&limit=1`,
+  );
+  return rows.length > 0;
+}
+
+export async function saveProfile(
+  p: { display_name: string; home_spot: string | null; follows: BoardId[] },
+  first: boolean,
+): Promise<Profile> {
   const id = currentUserId();
   if (!id) throw new Error('Please sign in first.');
   const row = { id, ...p, ...(first ? { accepted_rules_at: new Date().toISOString() } : {}) };
-  const rows = await db<Profile[]>('profiles?on_conflict=id', { method: 'POST', body: row, prefer: 'return=representation,resolution=merge-duplicates' });
+  const rows = await db<Profile[]>('profiles?on_conflict=id', {
+    method: 'POST',
+    body: row,
+    prefer: 'return=representation,resolution=merge-duplicates',
+  });
   return rows[0];
 }
 

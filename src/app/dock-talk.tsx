@@ -1,10 +1,10 @@
-import { StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MerchBanner } from "@/components/merch-banner";
-import { SaltSocial } from "@/components/social/salt-social";
-import { Disclaimer } from "@/components/ui";
-import { Colors } from "@/constants/theme";
+import { MerchBanner } from '@/components/merch-banner';
+import { SaltSocial } from '@/components/social/salt-social';
+import { Disclaimer } from '@/components/ui';
+import { Colors } from '@/constants/theme';
 
 const C = Colors.dark;
 
@@ -16,7 +16,7 @@ const C = Colors.dark;
  */
 export default function DockTalkScreen() {
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <SaltSocial footer={<MerchBanner />} listEnd={<Disclaimer />} />
     </SafeAreaView>
   );
