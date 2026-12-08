@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
-import { type ReactNode, useRef, useState } from 'react';
+import { Children, type ReactNode, useRef, useState } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -64,6 +64,33 @@ export function Screen({
 
 export function Card({ style, ...rest }: ViewProps) {
   return <View style={[styles.card, style]} {...rest} />;
+}
+
+/**
+ * Two equal columns of tiles, built as explicit rows of two.
+ * Never use flexWrap + percent flexBasis for this: on some cold launches iOS lays the
+ * screen out before the parent width is known, the percent resolves to 0 and every
+ * tile lands in one row of skinny columns (text wrapping letter by letter).
+ * Rows with flex: 1 children need no measured width, so this can't happen.
+ */
+export function TwoColumnGrid({ children, gap = Spacing.two }: { children: ReactNode; gap?: number }) {
+  const items = Children.toArray(children).filter(Boolean);
+  const rows: ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
+  return (
+    <View style={{ gap, alignSelf: 'stretch' }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', gap }}>
+          {row.map((item, c) => (
+            <View key={c} style={styles.gridCell}>
+              {item}
+            </View>
+          ))}
+          {row.length === 1 ? <View style={styles.gridCell} /> : null}
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export function Icon({ name, size = 20, color = C.accent }: { name: SymbolViewProps['name']; size?: number; color?: string }) {
@@ -162,6 +189,7 @@ export function Disclaimer() {
 }
 
 const styles = StyleSheet.create({
+  gridCell: { flex: 1, flexBasis: 0, minWidth: 0 },
   screen: { flex: 1, backgroundColor: C.background },
   toTop: {
     position: 'absolute',
