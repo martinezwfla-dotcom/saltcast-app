@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { DayDetail } from '@/components/day-detail';
 import { dayKind, SkyIcon } from '@/components/sky-icon';
-import { Card, Icon, VerdictColor, VerdictPill } from '@/components/ui';
+import { Card, Icon, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
 import { moonInfo } from '@/lib/moon';
 import { Colors, Spacing } from '@/constants/theme';
 import type { Activity, ActivityId } from '@/data/activities';
@@ -75,7 +75,7 @@ function MoonStat({ time }: { time: number }) {
 export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot: Spot; units: Units }) {
   const relation = hour.windDir != null ? windRelation(hour.windDir, spot.facing) : null;
   return (
-    <View style={styles.grid}>
+    <TwoColumnGrid>
       <Stat
         icon="wind"
         label="Wind"
@@ -106,7 +106,7 @@ export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot
         detail={`${weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
       />
       <MoonStat time={hour.time} />
-    </View>
+    </TwoColumnGrid>
   );
 }
 
@@ -395,8 +395,7 @@ const HourCell = 80;
 
 const styles = StyleSheet.create({
   statAction: { marginTop: 6, alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: '45%', gap: Spacing.one },
+  stat: { flex: 1, gap: Spacing.one },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statValue: { fontSize: 20, lineHeight: 26, fontWeight: 700 },
   tideRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { dayKind, hourKind, SkyIcon } from '@/components/sky-icon';
 import { TrendText } from '@/components/trend-text';
-import { Card, Icon, VerdictColor, VerdictPill } from '@/components/ui';
+import { Card, Icon, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import type { Activity } from '@/data/activities';
 import type { Spot } from '@/data/spots';
@@ -186,7 +186,7 @@ function Body({
           </ThemedText>
         ) : null}
 
-        <View style={styles.stats}>
+        <TwoColumnGrid>
           <Stat
             label="Wind"
             value={wind}
@@ -218,7 +218,7 @@ function Body({
               detail="Roughly sunrise to sunset"
             />
           ) : null}
-        </View>
+        </TwoColumnGrid>
 
         {tides.length ? (
           <ThemedText type="small">
@@ -344,8 +344,7 @@ const styles = StyleSheet.create({
   dayTitle: { fontSize: 28, lineHeight: 34, fontWeight: 800 },
   rate: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   why: { fontSize: 16, lineHeight: 23 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: '45%', gap: 2 },
+  stat: { flex: 1, gap: 2 },
   statValue: { fontSize: 19, lineHeight: 25, fontWeight: 700 },
   table: { paddingVertical: Spacing.one, gap: 0 },
   row: {
