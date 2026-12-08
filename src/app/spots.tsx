@@ -1,24 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { LocalCard } from '@/components/extras';
 import { NearMeButton } from '@/components/near-me-button';
 import { PinRow } from '@/components/pin-row';
-import { ProBadge, UnlockRow } from '@/components/paywall';
 import { PlanName } from '@/lib/pro';
 import { PinColor, SpotMap } from '@/components/spot-map';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { Activities, getActivity } from '@/data/activities';
-import { requestAlertPermission } from '@/lib/alerts';
+import { getActivity } from '@/data/activities';
 import { useAutoAlerts } from '@/lib/auto-alerts';
-import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { fetchNowRatings, type NowRating } from '@/lib/spot-ratings';
 import { getSpot, isSurfSpot, makeCustomSpot, Regions, searchPlaces, Spots, type Place, type Spot } from '@/data/spots';
 import type { Units } from '@/lib/format';
@@ -145,280 +140,6 @@ function PlaceSearch() {
           <Icon name="chevron.right" size={14} />
         </Pressable>
       ))}
-    </Card>
-  );
-}
-
-function GoAlerts() {
-  const { alerts, setAlerts, favorites } = useSettings();
-  const { isPro } = usePro();
-  const [denied, setDenied] = useState(false);
-
-  async function toggle(on: boolean) {
-    if (on) {
-      const ok = await requestAlertPermission();
-      setDenied(!ok);
-      if (!ok) return;
-    }
-    setAlerts({ ...alerts, enabled: on });
-  }
-
-  return (
-    <Card style={{ gap: Spacing.two }}>
-      <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">Favorable alerts</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Get a heads-up when conditions look favorable at your favorite spots.
-          </ThemedText>
-        </View>
-        <Switch
-          value={alerts.enabled}
-          onValueChange={toggle}
-          trackColor={{ true: C.accent, false: C.backgroundElement }}
-          accessibilityLabel="Favorable alerts"
-        />
-      </View>
-      {denied ? (
-        <Pressable onPress={() => Linking.openSettings()}>
-          <ThemedText type="small" themeColor="accent">
-            Notifications are off for Saltcast. Tap to turn them on in Settings.
-          </ThemedText>
-        </Pressable>
-      ) : null}
-      {alerts.enabled ? (
-        <>
-          <ThemedText type="small" themeColor="textSecondary">
-            Alert me for:
-          </ThemedText>
-          <View style={styles.chips}>
-            {Activities.map((a) => {
-              const on = alerts.activities.includes(a.id);
-              return (
-                <Pressable
-                  key={a.id}
-                  onPress={() =>
-                    setAlerts({
-                      ...alerts,
-                      activities: on ? alerts.activities.filter((x) => x !== a.id) : [...alerts.activities, a.id],
-                    })
-                  }
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  style={[styles.chip, on && styles.chipOn]}>
-                  <ThemedText type="small" style={{ color: on ? C.background : C.text, fontWeight: 600 }}>
-                    {a.name}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {!favorites.length
-              ? 'Tap the star on a spot to add it to your favorites. Alerts are for favorites only.'
-              : !alerts.activities.length
-                ? 'Pick at least one activity.'
-                : 'Alerts come at 6am on a favorable day, or the evening before for an early start. They use the latest forecast your phone has, so open the app now and then to keep them fresh.'}
-          </ThemedText>
-          {!isPro && favorites.length > 1 ? (
-            <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
-          ) : null}
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
-function ChangeAlerts() {
-  const { changeAlerts, setChangeAlerts, changeAlertMode, setChangeAlertMode, favorites, setAlertsOptOut } = useSettings();
-  const { isPro } = usePro();
-  const [denied, setDenied] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function toggle(on: boolean) {
-    setFailed(false);
-    if (on) {
-      const ok = await requestAlertPermission();
-      setDenied(!ok);
-      if (!ok) return;
-      // Check the server can be reached before showing the switch as on.
-      const sent = await syncChangeAlerts(true, []).catch(() => false);
-      if (!sent) {
-        setFailed(true);
-        return;
-      }
-    }
-    setChangeAlerts(on);
-    setAlertsOptOut(!on);
-  }
-
-  return (
-    <Card style={{ gap: Spacing.two }}>
-      <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">Weather change alerts</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Rain coming, improving, worsening or severe weather at your favorite spots, checked every 15 minutes.
-          </ThemedText>
-        </View>
-        <Switch
-          value={changeAlerts}
-          onValueChange={toggle}
-          trackColor={{ true: C.accent, false: C.backgroundElement }}
-          accessibilityLabel="Weather change alerts"
-        />
-      </View>
-      {denied ? (
-        <Pressable onPress={() => Linking.openSettings()}>
-          <ThemedText type="small" themeColor="accent">
-            Notifications are off for Saltcast. Tap to turn them on in Settings.
-          </ThemedText>
-        </Pressable>
-      ) : null}
-      {failed ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Couldn&apos;t reach Saltcast to turn on alerts. Check your connection and try again.
-        </ThemedText>
-      ) : null}
-      {changeAlerts ? (
-        <>
-          <View style={styles.segment}>
-            {ChangeAlertModes.map((m) => {
-              const selected = m.value === changeAlertMode;
-              return (
-                <Pressable
-                  key={m.value}
-                  onPress={() => setChangeAlertMode(m.value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[styles.segmentItem, selected && styles.segmentSelected]}>
-                  <ThemedText type="smallBold" style={{ color: selected ? C.background : C.text, textAlign: 'center' }}>
-                    {m.label}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {ChangeAlertModes.find((m) => m.value === changeAlertMode)?.desc}
-          </ThemedText>
-        </>
-      ) : null}
-      {changeAlerts ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {favorites.length
-            ? 'No alerts between 9pm and 6am except warnings. Always check forecasts before heading out.'
-            : 'Tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
-        </ThemedText>
-      ) : null}
-      {changeAlerts && !isPro && favorites.length > 1 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Your other favorites still get NWS warnings and lightning alerts. Safety alerts are always free.
-        </ThemedText>
-      ) : null}
-      {changeAlerts && !isPro && favorites.length > 1 ? (
-        <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
-      ) : null}
-    </Card>
-  );
-}
-
-/**
- * Alerts where you are: rain coming, lightning and warnings at the phone's location, sent by the server.
- * On by default; they start once notifications and location are allowed. The switch turns them off.
- */
-function LocalAlerts() {
-  const { localAlerts, setLocalAlerts } = useSettings();
-  const [notif, setNotif] = useState<boolean | null>(null);
-  const [loc, setLoc] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const check = () => {
-      Notifications.getPermissionsAsync().then((p) => setNotif(p.granted)).catch(() => setNotif(false));
-      Location.getForegroundPermissionsAsync().then((p) => setLoc(p.granted)).catch(() => setLoc(false));
-    };
-    check();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
-    return () => sub.remove();
-  }, []);
-
-  async function allowNotifications() {
-    setNotif(await requestAlertPermission());
-  }
-  async function allowLocation() {
-    const p = await Location.requestForegroundPermissionsAsync();
-    if (!p.granted && !p.canAskAgain) Linking.openSettings();
-    setLoc(p.granted);
-  }
-
-  return (
-    <Card style={{ gap: Spacing.two }}>
-      <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">Alerts where you are</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Rain coming, lightning within 10 miles and severe weather warnings wherever you are in Florida. Updates each
-            time you open the app.
-          </ThemedText>
-        </View>
-        <Switch
-          value={localAlerts}
-          onValueChange={setLocalAlerts}
-          trackColor={{ true: C.accent, false: C.backgroundElement }}
-          accessibilityLabel="Alerts where you are"
-        />
-      </View>
-      {localAlerts && notif === false ? (
-        <Pressable onPress={allowNotifications} accessibilityRole="button">
-          <ThemedText type="small" themeColor="accent">
-            Notifications are off for Saltcast. Tap to allow them.
-          </ThemedText>
-        </Pressable>
-      ) : null}
-      {localAlerts && notif && loc === false ? (
-        <Pressable onPress={allowLocation} accessibilityRole="button">
-          <ThemedText type="small" themeColor="accent">
-            Location is off for Saltcast. Tap to allow it while using the app.
-          </ThemedText>
-        </Pressable>
-      ) : null}
-      {localAlerts && notif && loc ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          On. Quiet from 9pm to 6am except warnings. Always check forecasts before heading out.
-        </ThemedText>
-      ) : null}
-    </Card>
-  );
-}
-
-/** Spoken alert sounds: "Lines in!", "Surf's up!" and the rest when a spot turns Favorable, a horn for warnings. A Pro perk. */
-function VoiceAlerts() {
-  const { voiceAlerts, setVoiceAlerts } = useSettings();
-  const { isPro, openPaywall } = usePro();
-  const on = voiceAlerts && isPro;
-  return (
-    <Card style={{ gap: Spacing.two }}>
-      <View style={styles.row}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-            <ThemedText type="smallBold">Spoken alert sounds</ThemedText>
-            <ProBadge />
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {!isPro
-              ? `With ${PlanName}, alerts say what's up, like "Lines in!" or "Surf's up!". Your alerts still come with the normal iPhone sound.`
-              : on
-                ? 'Alerts say what\'s up, like "Lines in!" or "Surf\'s up!" when a spot turns Favorable, and sound a horn for lightning and warnings.'
-                : 'Off. Alerts play the normal iPhone sound.'}
-          </ThemedText>
-        </View>
-        <Switch
-          value={on}
-          onValueChange={(v) => (isPro ? setVoiceAlerts(v) : openPaywall())}
-          trackColor={{ true: C.accent, false: C.backgroundElement }}
-          accessibilityLabel="Spoken alert sounds"
-        />
-      </View>
     </Card>
   );
 }
@@ -667,10 +388,18 @@ export default function SpotsScreen() {
         </>
       ) : null}
 
-      <LocalAlerts />
-      <GoAlerts />
-      <ChangeAlerts />
-      <VoiceAlerts />
+      <Pressable onPress={() => router.navigate({ pathname: '/radar', params: { show: 'alerts', at: String(Date.now()) } })} accessibilityRole="button">
+        <Card style={[styles.row, { paddingHorizontal: Spacing.three }]}>
+          <Icon name="bell.fill" size={22} color={C.accent} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <ThemedText type="smallBold">Alerts</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Alert settings are on the Weather tab.
+            </ThemedText>
+          </View>
+          <Icon name="chevron.right" size={14} />
+        </Card>
+      </Pressable>
       <ProRow />
 
       {view === 'map' ? null : Regions.map((region) => {
@@ -763,15 +492,6 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, color: C.text, fontSize: 16, paddingVertical: 10 },
   editButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: C.border },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   segment: {
     flexDirection: 'row',
     backgroundColor: C.backgroundElement,
