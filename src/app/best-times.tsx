@@ -95,9 +95,9 @@ export default function BestTimesScreen() {
         })
       )}
 
-      {forecast && !isPro ? <UnlockRow text={`See the best times for the next 7 days with ${PlanName}`} /> : null}
+      {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} /> : null}
 
-      {forecast && activityId === 'fishing' ? <TideFishingCard forecast={forecast} spot={spot} now={now} /> : null}
+      {forecast && !isPro ? <UnlockRow text={`See the best times and best fishing times for the next 7 days with ${PlanName}`} /> : null}
 
       <SaltcastTips activityId={activityId} />
 

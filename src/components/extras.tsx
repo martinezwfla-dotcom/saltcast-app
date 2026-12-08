@@ -225,8 +225,8 @@ export function LocalCard({ spot, activityId }: { spot: Spot; activityId: Activi
 }
 
 /** Incoming and outgoing tide stretches in daylight for today and the next two days. */
-export function TideFishingCard({ forecast, spot, now }: { forecast: Forecast; spot: Spot; now: number }) {
-  const days = tideFishing(forecast, spot, now);
+export function TideFishingCard({ forecast, spot, now, days: span = 3 }: { forecast: Forecast; spot: Spot; now: number; days?: number }) {
+  const days = tideFishing(forecast, spot, now, span);
   const near = nearestArea(spot.lat, spot.lon);
   const season = near?.exact ? near.area.season : undefined;
   if (!days.length && !season) return null;
