@@ -346,7 +346,7 @@ export default function SpotsScreen() {
   const mapSpots = [...Spots.filter((s) => !hidden.includes(s.id)), ...customSpots.filter((c) => !Spots.some((s) => s.id === c.id))];
 
   return (
-    <Screen>
+    <Screen topOnFocus>
       <Header
         title="Spots"
         subtitle="Pick a spot or search for any Florida beach or town"

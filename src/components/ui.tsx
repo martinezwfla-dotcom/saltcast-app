@@ -1,6 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Children, type ReactNode, useRef, useState } from 'react';
+import { Children, type ReactNode, useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,15 +18,26 @@ export function Screen({
   children,
   scroll = true,
   refreshControl,
+  topOnFocus = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
+  /** Start at the top each time this tab is opened, instead of where it was left. */
+  topOnFocus?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
 }) {
   const content = <View style={styles.content}>{children}</View>;
   const ref = useRef<ScrollViewInstance>(null);
   const [showTop, setShowTop] = useState(false);
   const insets = useSafeAreaInsets();
+  useFocusEffect(
+    useCallback(() => {
+      if (topOnFocus) {
+        ref.current?.scrollTo({ y: 0, animated: false });
+        setShowTop(false);
+      }
+    }, [topOnFocus]),
+  );
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       {scroll ? (
