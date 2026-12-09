@@ -154,7 +154,7 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
   },
   {
     title: 'Local Verified readings',
-    text: 'Our own wind and wave readings, checked against real stations and buoys.',
+    text: 'Every hour we compare the forecast with real wind stations and wave buoys near your spot, and correct it where it has been running high or low. So far, Florida forecasts have often run a few knots too windy. You see live measured wind and seas next to the forecast, and a green Local Verified check on the rating when your spot has been checked. Not every spot has a nearby station or buoy yet.',
     icon: 'checkmark.seal.fill',
     ready: false,
   },
