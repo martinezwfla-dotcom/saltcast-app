@@ -231,7 +231,7 @@ export default function TodayScreen() {
             selected={sel}
             onSelect={setSel}
           />
-          {isPro ? null : <UnlockRow text={`Hour by hour for ${Math.round(LocalLimits.hourlyHours / 24)} days with ${PlanName}`} />}
+          {isPro ? null : <UnlockRow text={`See ${Math.round(LocalLimits.hourlyHours / 24)} days hour by hour with ${PlanName}`} />}
           </>
           )}
 

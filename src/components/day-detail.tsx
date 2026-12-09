@@ -313,7 +313,7 @@ function Body({
             ? `The colored number is the ${activity.name.toLowerCase()} score for that hour, in its rating's color.`
             : `The dot is the ${activity.name.toLowerCase()} rating for that hour.`}
         </ThemedText>
-        {limits.score ? null : <UnlockRow text="Hour-by-hour scores with Saltcast Local" onPress={unlock} />}
+        {limits.score ? null : <UnlockRow text="See a 0-100 score for every hour with Saltcast Local" onPress={unlock} />}
       </ScrollView>
     </>
   );
