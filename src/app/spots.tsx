@@ -421,18 +421,6 @@ export default function SpotsScreen() {
         </>
       ) : null}
 
-      <Pressable onPress={() => router.navigate({ pathname: '/radar', params: { show: 'alerts', at: String(Date.now()) } })} accessibilityRole="button">
-        <Card style={[styles.row, { paddingHorizontal: Spacing.three }]}>
-          <Icon name="bell.fill" size={22} color={C.accent} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <ThemedText type="smallBold">Alerts</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Alert settings are on the Weather tab.
-            </ThemedText>
-          </View>
-          <Icon name="chevron.right" size={14} />
-        </Card>
-      </Pressable>
       <ProRow />
 
       {view === 'map' ? null : Regions.map((region) => {
