@@ -67,7 +67,7 @@ export const Activities: Activity[] = [
       'Offshore wind, blowing from land toward the water, cleans up the waves. Early mornings are often glassy before the sea breeze fills in.',
       'On the Atlantic side, NE and E swell from fall nor\'easters and passing hurricanes bring the best surf.',
       'The Gulf needs a strong front or a tropical system to get rideable waves. Watch for them and go when they come.',
-      'Swell period matters as much as height. 8 seconds or longer means more powerful, better shaped waves.',
+      'Swell period matters as much as height. On the Atlantic, 9 seconds or longer means more powerful, better shaped waves; under 7 s is weak wind swell.',
     ],
   },
   {
