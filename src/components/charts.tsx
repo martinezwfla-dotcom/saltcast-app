@@ -16,12 +16,12 @@ const C = Colors.dark;
 
 type Series = { values: (number | null)[]; color: string; fill?: boolean; label: string };
 
-/** "next 72 hours", or "next 7 days" for a week. */
+/** "next 48 hours", or "next 7 days" for a week. */
 export function spanText(n: number) {
   return n > 96 ? `next ${Math.round(n / 24)} days` : `next ${n} hours`;
 }
 
-/** A small 72-hour line chart: night shaded, a line per series, a dashed reference line if given. */
+/** A small hourly line chart: night shaded, a line per series, a dashed reference line if given. */
 function LineChart({
   hours,
   series,
@@ -102,7 +102,7 @@ function LineChart({
       onAccessibilityAction={(e) => onSel(Math.max(0, Math.min(n - 1, sel + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
       {...pan.panHandlers}>
       {width > 0 ? (
-        <Svg width={width} height={H} accessibilityLabel={`72-hour chart in ${unit}`}>
+        <Svg width={width} height={H} accessibilityLabel={`Hourly chart in ${unit}`}>
           {bands.map(([a, b]) => (
             <Rect
               key={a}
@@ -213,7 +213,7 @@ function tideCurve(hours: HourForecast[], tides: TideEvent[]): (number | null)[]
   });
 }
 
-/** Wind, seas and tide for the next 72 hours, as on the website. Touch any chart to read that hour on all three. */
+/** Wind, seas and tide for the hours shown (48 free, 7 days with Saltcast Local). Touch any chart to read that hour on all three. */
 export function ForecastCharts({
   hours,
   units,
@@ -230,7 +230,7 @@ export function ForecastCharts({
   now: number;
   inshore?: boolean;
   tides?: TideEvent[];
-  /** Optional: the selected hour, shared with the 72-hour strip. */
+  /** Optional: the selected hour, shared with the hour strip. */
   sel?: number;
   onSel?: (i: number) => void;
 }) {

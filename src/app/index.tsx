@@ -43,7 +43,7 @@ export default function TodayScreen() {
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
   const baseSpot = getSpot(spotId);
-  // The hour picked on the 72-hour strip or the charts; both stay in step.
+  // The hour picked on the hour strip or the charts; both stay in step.
   const [sel, setSel] = useState(0);
   const { forecast, loading, error, refresh, offline } = useForecast(spotId, water);
   const now = useNow();

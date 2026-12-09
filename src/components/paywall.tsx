@@ -63,7 +63,7 @@ export function Paywall() {
               {PlanTagline}
             </ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.center}>
-              More time on the water. Always free: Favorable, Marginal and Unfavorable ratings, 5-day forecast, best windows and bite times for 48 hours, radar and future radar, wind map, tropics, tides, reading Salt Social, and every weather and safety alert.
+              More time on the water. Always free: Favorable, Marginal and Unfavorable ratings, 5-day forecast, and the next 48 hours of hour-by-hour detail, best windows and bite times, plus radar and future radar, wind map, tropics, tides, reading Salt Social, and every weather and safety alert.
             </ThemedText>
           </View>
 
