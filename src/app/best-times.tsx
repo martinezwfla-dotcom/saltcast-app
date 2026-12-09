@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from '
 
 import { TideFishingCard, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
+import { SurfGuideCard } from '@/components/surf-guide';
 import { ActivityPicker, Card, Disclaimer, Header, Icon, Screen, VerdictColor, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
@@ -101,6 +102,8 @@ export default function BestTimesScreen() {
         <TideFishingCard forecast={forecast} spot={spot} now={now} days={Math.round(limits.bestHours / 24)} />
       ) : null}
       {forecast && !isPro && activityId === 'fishing' ? <UnlockRow text={`See bite times for the full week with ${PlanName}`} /> : null}
+
+      {activityId === 'surfing' && !notSurfSpot(activityId, spot) ? <SurfGuideCard spot={spot} /> : null}
 
       <SaltcastTips activityId={activityId} />
 

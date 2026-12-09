@@ -29,6 +29,7 @@ import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
+import { SurfQualityLine } from '@/components/surf-quality';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -140,6 +141,10 @@ export default function TodayScreen() {
               {water !== 'near' ? ` · ${WaterLabels[water].label}` : ''}
             </ThemedText>
             {noSurf ? <NoSurfNote spot={spot} /> : null}
+            {/* Surfing: how good the waves are right now (Saltcast Local; free users see a locked teaser). */}
+            {activityId === 'surfing' && !noSurf ? (
+              <SurfQualityLine hour={hour} spot={spot} tides={forecast.tides} unlocked={limits.score} onLocked={openPaywall} />
+            ) : null}
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />

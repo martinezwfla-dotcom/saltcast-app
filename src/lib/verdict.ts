@@ -1,6 +1,7 @@
 import type { Activity } from '@/data/activities';
 import type { Spot } from '@/data/spots';
 import type { HourForecast } from '@/lib/forecast';
+import { surfJudge, type SurfJudgement } from '@/lib/surf';
 import { tropicalAt } from '@/lib/tropical';
 
 export type Verdict = 'go' | 'maybe' | 'nogo';
@@ -97,11 +98,31 @@ function comfort(hour: HourForecast) {
   return { score: Math.round(100 - pen), reasons: pens.filter((p) => p.v >= 6).map((p) => p.reason) };
 }
 
+/** The surf rules (src/lib/surf.ts) for one hour at a spot: rating, score, reasons and the wave-quality line. */
+export function surfQuality(hour: HourForecast, spot: Spot): SurfJudgement | null {
+  if (hour.waveHeight == null && hour.swellHeight == null) return null;
+  return surfJudge({
+    size: Math.max(hour.waveHeight ?? 0, hour.swellHeight ?? 0),
+    per: hour.swellPeriod ?? hour.wavePeriod,
+    sd: hour.swellDir,
+    w: hour.wind,
+    wd: hour.windDir,
+    faces: spot.facing,
+  });
+}
+
 export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): HourVerdict {
   const r = activity.rules;
   const checks: { name: string; value: number; reason: string }[] = [];
+  // Surfing has its own rules (user, 2026-12-09): surfable at all, then how good. See src/lib/surf.ts.
+  const surf = activity.id === 'surfing' ? surfQuality(hour, spot) : null;
+  if (surf) {
+    for (const [step, reason] of surf.why) checks.push({ name: 'surf', value: step === 2 ? -0.5 : 0.4, reason });
+  }
 
-  if (hour.wind != null) {
+  if (surf) {
+    // wind, size and period are all in the surf rules
+  } else if (hour.wind != null) {
     checks.push({
       name: 'wind',
       value: under(hour.wind, r.wind.good, r.wind.maybe),
@@ -115,7 +136,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       });
     }
   }
-  if (hour.gusts != null) {
+  if (hour.gusts != null && !surf) {
     checks.push({
       name: 'gusts',
       value: under(hour.gusts, r.wind.good + 6, r.wind.maybe + 6),
@@ -129,7 +150,9 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
     }
   }
   const chop = CalmWater.has(activity.id) || activity.id === 'sailing' ? chopStep(hour.waveHeight, hour.wavePeriod) : null;
-  if (chop && hour.waveHeight != null && hour.wavePeriod != null) {
+  if (surf) {
+    // seas are rated by the surf rules
+  } else if (chop && hour.waveHeight != null && hour.wavePeriod != null) {
     checks.push({
       name: 'chop',
       value: chop === 'nogo' ? -0.5 : 0.5,
@@ -142,7 +165,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       reason: `Seas ${hour.waveHeight.toFixed(1)} ft`,
     });
   }
-  if (r.minSwell) {
+  if (r.minSwell && !surf) {
     const swell = hour.swellHeight ?? hour.waveHeight;
     if (swell != null) {
       checks.push({
@@ -152,7 +175,7 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
       });
     }
   }
-  if (r.prefersOffshore && hour.wind != null && hour.windDir != null) {
+  if (r.prefersOffshore && !surf && hour.wind != null && hour.windDir != null) {
     const rel = windRelation(hour.windDir, spot.facing);
     if (rel === 'onshore' && hour.wind > 6) {
       checks.push({ name: 'onshore', value: under(hour.wind, 6, 14), reason: 'Onshore wind, choppy surf' });
@@ -201,14 +224,18 @@ export function rateHour(hour: HourForecast, activity: Activity, spot: Spot): Ho
   const avg = checks.length ? checks.reduce((s, c) => s + Math.max(-1, c.value), 0) / checks.length : 0;
   let score = Math.round(Math.max(0, Math.min(100, (worst * 0.6 + avg * 0.4) * 100)));
   let why = reasons;
-  if (verdict === 'go' && CalmWater.has(activity.id)) {
+  if (surf) {
+    score = verdict === surf.st.replace('meh', 'maybe') ? surf.sc : score;
+    if (verdict === 'go') why = [surf.good];
+  } else if (verdict === 'go' && CalmWater.has(activity.id)) {
     const c = comfort(hour);
     score = c.score;
     why = c.reasons;
   }
 
-  const shown =
-    verdict === 'go'
+  const shown = surf && verdict === surf.st.replace('meh', 'maybe')
+    ? surf.sc
+    : verdict === 'go'
       ? Math.max(70, Math.min(100, score))
       : verdict === 'maybe'
         ? 40 + Math.round((Math.max(0, Math.min(0.75, worst)) / 0.75) * 29)

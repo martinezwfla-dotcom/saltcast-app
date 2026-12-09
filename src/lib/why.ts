@@ -21,7 +21,9 @@ function factorOf(reason: string): Factor {
   if (r.includes(' in effect')) return 'trop';
   if (r.startsWith('gust')) return 'gust';
   if (r.includes('rain')) return 'rain';
-  if (r.startsWith('seas') || r.startsWith('small surf') || r.startsWith('short, choppy')) return 'seas';
+  if (r.startsWith('seas') || r.startsWith('small') || r.startsWith('flat') || r.startsWith('short, choppy')) return 'seas';
+  // Surf rules (src/lib/surf.ts): period, swell angle and big surf read best in their own words.
+  if (/^(weak|choppy|swell|big|dangerous)/.test(r)) return 'other';
   if (r.startsWith('onshore')) return 'onshore';
   if (r.includes('wind')) return 'wind';
   return 'other';
