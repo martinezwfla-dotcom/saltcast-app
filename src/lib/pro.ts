@@ -105,8 +105,8 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     ready: true,
   },
   {
-    title: '14-day forecast, hour by hour',
-    text: 'Two weeks ahead instead of 5 days, with ratings for days 6 to 14, and hour by hour with wind and seas charts for the next 7 days. Days 11 to 14 are an outlook for wind and rain.',
+    title: '14-day forecast, 7 days hour by hour',
+    text: 'Daily ratings for 14 days instead of 5 (days 11 to 14 are an outlook for wind and rain), and hour by hour with wind, seas and tide charts for the next 7 days instead of 48 hours.',
     icon: 'calendar',
     ready: true,
   },
@@ -117,7 +117,7 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     ready: true,
   },
   {
-    title: 'Bite times',
+    title: 'Bite times for the whole week',
     text: 'When fish feed on the moving tide for the whole week instead of today and tomorrow, with a "Fish on!" alert when the best bite starts.',
     icon: 'fish.fill',
     ready: true,
