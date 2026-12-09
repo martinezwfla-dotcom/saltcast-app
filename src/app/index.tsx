@@ -29,7 +29,7 @@ import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
-import { SurfQualityLine } from '@/components/surf-quality';
+import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -145,6 +145,7 @@ export default function TodayScreen() {
             {activityId === 'surfing' && !noSurf ? (
               <SurfQualityLine hour={hour} spot={spot} tides={forecast.tides} unlocked={limits.score} onLocked={openPaywall} />
             ) : null}
+            {activityId !== 'surfing' && !limits.score ? <LocalTeaser activityId={activityId} onPress={openPaywall} /> : null}
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />

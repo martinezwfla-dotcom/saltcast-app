@@ -58,6 +58,28 @@ export function SurfQualityLine({
   );
 }
 
+/** Locked Saltcast Local teaser for the other activities (user, 2026-12-09): one per activity, only real Local features. Free users only. */
+const LocalTease: Record<string, string> = {
+  fishing: 'Bite times: the best feeding windows for the whole week',
+  boating: 'Best window planner: the calmest boating hours for the whole week',
+  sailing: 'Breeze windows: hour-by-hour wind for 7 days, not just 48 hours',
+  paddling: "Your own limits: set the wind and waves you paddle in and get alerts when it's calm",
+  diving: '14-day dive planner: spot calm-seas dive days up to 2 weeks out',
+};
+
+export function LocalTeaser({ activityId, onPress }: { activityId: string; onPress: () => void }) {
+  const t = LocalTease[activityId];
+  if (!t) return null;
+  return (
+    <Pressable onPress={onPress} style={styles.row} accessibilityRole="button" accessibilityLabel={`${t.split(':')[0]} with ${PlanName}`}>
+      <Icon name="lock.fill" size={14} color={C.maybe} />
+      <ThemedText type="small" themeColor="textSecondary" style={styles.text}>
+        {t}, with {PlanName}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   text: { flexShrink: 1 },
