@@ -32,7 +32,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="dock-talk">
-        <NativeTabs.Trigger.Label>Dock Talk</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Salt Social</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>

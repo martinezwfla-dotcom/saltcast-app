@@ -19,6 +19,7 @@ import { Paywall } from '@/components/paywall';
 import { startPurchases } from '@/lib/pro';
 import { ProProvider, usePro } from '@/state/pro';
 import { SettingsProvider, useSettings } from '@/state/settings';
+import { SocialProvider } from '@/state/social';
 
 SplashScreen.preventAutoHideAsync();
 startPurchases();
@@ -200,12 +201,14 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <SettingsProvider>
         <ProProvider>
-          <HideSplashWhenReady>
-            <AlertsSync />
-            <SafetyNotice />
-            <AppTabs />
-            <Paywall />
-          </HideSplashWhenReady>
+          <SocialProvider>
+            <HideSplashWhenReady>
+              <AlertsSync />
+              <SafetyNotice />
+              <AppTabs />
+              <Paywall />
+            </HideSplashWhenReady>
+          </SocialProvider>
         </ProProvider>
       </SettingsProvider>
     </ThemeProvider>

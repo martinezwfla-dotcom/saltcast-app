@@ -6,7 +6,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
+import { LocalCard } from '@/components/extras';
 import { NearMeButton } from '@/components/near-me-button';
+import { PinRow } from '@/components/pin-row';
 import { ProBadge, UnlockRow } from '@/components/paywall';
 import { PlanName } from '@/lib/pro';
 import { PinColor, SpotMap } from '@/components/spot-map';
@@ -620,6 +622,10 @@ export default function SpotsScreen() {
 
       <NearMeButton />
       <PlaceSearch />
+      {/* Around the current spot (moved here from Salt Social, user 2026-12-08). */}
+      <PinRow icon="mappin.and.ellipse" title={`Around ${getSpot(spotId).name}`} sub="Nearby places, live cams, local report">
+        <LocalCard spot={getSpot(spotId)} activityId={activityId} />
+      </PinRow>
       <ViewPicker
         view={view}
         onChange={(v) => {

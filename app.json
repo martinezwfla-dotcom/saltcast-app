@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saltcast",
     "slug": "saltcast-florida",
-    "version": "1.3.4",
+    "version": "1.3.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "saltcast",
@@ -68,7 +68,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Saltcast lets you pick a photo to send in for Catch of the Week. Only the photo you choose is sent.",
+          "photosPermission": "Saltcast lets you pick photos to post in Salt Social or send in for Share Your Saltcast Pics. Only the photos you choose are sent.",
           "cameraPermission": false,
           "microphonePermission": false
         }
