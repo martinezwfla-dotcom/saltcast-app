@@ -100,7 +100,7 @@ export const TestFreeKey = 'saltcast.pro.testfree.v1';
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
   {
     title: '0-100 scores, now and ahead',
-    text: 'How good it really is, from 0 to 100, for right now, every forecast day and every hour, on top of the free Favorable, Marginal or Unfavorable rating. 100 is nearly glassy.',
+    text: 'How good it really is, from 0 to 100, for right now, every forecast day and every hour, on top of the free Favorable, Marginal or Unfavorable rating. 100 means near perfect for your activity: glassy water for fishing, boating, diving and paddling, clean waves for surfing, a steady breeze for sailing.',
     icon: 'gauge.with.dots.needle.67percent',
     ready: true,
   },
