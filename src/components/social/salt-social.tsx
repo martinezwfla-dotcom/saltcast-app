@@ -313,7 +313,7 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
         {listEnd}
       </ScrollView>
 
-      {footer ? <View style={s.foot2}>{footer}</View> : null}
+      {footer ? <View style={[s.foot2, { paddingBottom: insets.bottom + BottomTabInset + Spacing.three }]}>{footer}</View> : null}
 
       <Sheet visible={!!sheet} title={title} onClose={close} top={insets.top} bottom={insets.bottom}>
         {sheet?.kind === 'signin' ? <SignInBody startError={sheet.error} /> : null}
