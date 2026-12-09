@@ -20,10 +20,14 @@ import {
   deleteAccount,
   deleteItem,
   deletePhotos,
+  deleteVideo,
   MaxPhotos,
+  MaxVideoBytes,
+  MaxVideoSeconds,
   photoUrl,
   shrinkPhoto,
   uploadPhoto,
+  uploadVideo,
   loadBlocked,
   loadPost,
   loadReports,
@@ -47,7 +51,7 @@ import {
 import { usePro } from '@/state/pro';
 import { useSocial } from '@/state/social';
 
-import { Avatar, Btn, Chip, ErrorText, Field, FitPhoto, isTown, Label, Rules, TownInput } from './bits';
+import { Avatar, Btn, Chip, ErrorText, Field, FitPhoto, isTown, Label, PostVideo, Rules, TownInput } from './bits';
 
 const C = Colors.dark;
 const msg = (e: unknown) => nice((e as Error)?.message ?? String(e));
@@ -331,6 +335,7 @@ export function ComposeBody({
   const [err, setErr] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
   const [photos, setPhotos] = useState<{ uri: string; width: number; height: number }[]>([]);
+  const [video, setVideo] = useState<{ uri: string; mime?: string | null; seconds: number; mb: number } | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const limited = Number.isFinite(limits.socialPostsPerWeek);
 
@@ -363,9 +368,29 @@ export function ComposeBody({
     setStep(null);
   };
 
+  // One short clip (2026-12-09). The iOS picker lets them trim to 30 s and exports 720p H.264, so most clips are
+  // 10-35 MB here; the server shrinks them again after the check.
+  const pickVideo = async () => {
+    setErr(null);
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      allowsEditing: true,
+      videoMaxDuration: MaxVideoSeconds,
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+      quality: 1,
+    });
+    if (r.canceled || !r.assets?.[0]) return;
+    const a = r.assets[0];
+    const seconds = (a.duration ?? 0) / 1000;
+    if (a.fileSize && a.fileSize > MaxVideoBytes) {
+      return setErr(`That video is ${Math.round(a.fileSize / 1048576)} MB. Videos can be 50 MB at most. Trim it shorter and try again.`);
+    }
+    setVideo({ uri: a.uri, mime: a.mimeType, seconds, mb: a.fileSize ? Math.max(1, Math.round(a.fileSize / 1048576)) : 0 });
+  };
+
   const post = async () => {
     if (title.trim().length < 3) return setErr('Give it a title (3 letters or more).');
-    if (!body.trim() && !photos.length) return setErr('Write something or add a photo first.');
+    if (!body.trim() && !photos.length && !video) return setErr('Write something or add a photo or video first.');
     let place = '';
     if (town.trim()) {
       place = (await isTown(town)) ?? '';
@@ -374,7 +399,9 @@ export function ComposeBody({
     setBusy(true);
     setErr(null);
     const uploaded: string[] = [];
+    let clip: string | null = null;
     try {
+      if (video) clip = await uploadVideo(video.uri, video.mime, setStep);
       for (let i = 0; i < photos.length; i++) {
         setStep(photos.length > 1 ? `Uploading photo ${i + 1} of ${photos.length}…` : 'Uploading photo…');
         uploaded.push(await uploadPhoto(photos[i].uri));
@@ -387,10 +414,12 @@ export function ComposeBody({
           title,
           body,
           photos: uploaded,
+          video: clip,
         }),
       );
     } catch (x) {
       deletePhotos(uploaded); // don't leave photos behind when the post didn't go up
+      deleteVideo(clip);
       setErr(msg(x));
     }
     setStep(null);
@@ -433,8 +462,25 @@ export function ComposeBody({
         maxLength={4000}
         placeholder="Share a report or ask a question. What, where, when, and how it went."
       />
-      <Label>Photos (up to {MaxPhotos})</Label>
-      <View style={st.thumbs}>
+      <Label>{`Photos (up to ${MaxPhotos}) or one video (${MaxVideoSeconds} seconds)`}</Label>
+      {video ? (
+        <View style={[st.row, st.videoPicked]}>
+          <Icon name="video.fill" size={20} color={C.accent} />
+          <ThemedText style={{ flex: 1, fontWeight: 700 }}>
+            Video{video.seconds ? ` · ${Math.round(video.seconds)} s` : ''}
+            {video.mb ? ` · ${video.mb} MB` : ''}
+          </ThemedText>
+          <Pressable
+            onPress={() => setVideo(null)}
+            disabled={busy}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Remove video">
+            <Icon name="xmark.circle.fill" size={22} color={C.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
+      <View style={[st.thumbs, video ? { display: 'none' } : null]}>
         {photos.map((ph, i) => (
           <View key={ph.uri} style={st.thumbWrap}>
             <Image source={{ uri: ph.uri }} style={st.thumb} contentFit="cover" />
@@ -453,6 +499,14 @@ export function ComposeBody({
             <Icon name="photo.badge.plus" size={26} />
             <ThemedText type="smallBold" themeColor="accent">
               Add photos
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {!photos.length ? (
+          <Pressable onPress={pickVideo} disabled={busy} style={st.addPhoto} accessibilityRole="button" accessibilityLabel="Add a video">
+            <Icon name="video.badge.plus" size={26} />
+            <ThemedText type="smallBold" themeColor="accent">
+              Add video
             </ThemedText>
           </Pressable>
         ) : null}
@@ -598,7 +652,7 @@ export function PostBody({
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteItem(kind, rid, kind === 'post' ? p.photos : null);
+            await deleteItem(kind, rid, kind === 'post' ? p.photos : null, kind === 'post' ? p.video : null);
             onChanged();
             if (kind === 'post') onGone();
             else load();
@@ -679,6 +733,11 @@ export function PostBody({
               <FitPhoto uri={photoUrl(ph)} radius={12} />
             </Pressable>
           ))}
+        </View>
+      ) : null}
+      {p.video ? (
+        <View style={{ marginTop: Spacing.three }}>
+          <PostVideo path={p.video} />
         </View>
       ) : null}
       {viewer !== null && p.photos?.length ? <PhotoViewer photos={p.photos} start={viewer} onClose={() => setViewer(null)} /> : null}
@@ -863,7 +922,8 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
         const done = async (remove: boolean) => {
           try {
             if (item) {
-              if (remove) await deleteItem(kind, item.id, kind === 'post' ? r.posts?.photos : null);
+              if (remove)
+                await deleteItem(kind, item.id, kind === 'post' ? r.posts?.photos : null, kind === 'post' ? r.posts?.video : null);
               else if (item.hidden) await unhide(kind, item.id);
             }
             await closeReport(r.id);
@@ -887,6 +947,11 @@ export function ReportsBody({ onChanged }: { onChanged: () => void }) {
                 {r.posts.photos.map((ph) => (
                   <Image key={ph} source={{ uri: photoUrl(ph) }} style={st.thumb} contentFit="cover" />
                 ))}
+              </View>
+            ) : null}
+            {r.posts?.video ? (
+              <View style={{ marginTop: Spacing.two }}>
+                <PostVideo path={r.posts.video} radius={10} />
               </View>
             ) : null}
             <View style={st.actions}>
@@ -1015,6 +1080,14 @@ export const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  videoPicked: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.backgroundElement,
   },
   viewer: { flex: 1, backgroundColor: '#000' },
   viewerX: {

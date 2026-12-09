@@ -135,6 +135,8 @@ export type Post = {
   like_count: number;
   /** Storage paths (<author id>/<name>.jpg) in the post-photos bucket; up to 4. */
   photos: string[] | null;
+  /** One short clip (<author id>/<name>.mp4 in post-videos, still at the same name .jpg). A video post has no photos. */
+  video?: string | null;
 };
 
 export type Reply = {
@@ -152,7 +154,15 @@ export type Report = {
   created_at: string;
   post_id: number | null;
   reply_id: number | null;
-  posts: { id: number; title: string; body: string; hidden: boolean; author: string; photos: string[] | null } | null;
+  posts: {
+    id: number;
+    title: string;
+    body: string;
+    hidden: boolean;
+    author: string;
+    photos: string[] | null;
+    video?: string | null;
+  } | null;
   replies: { id: number; body: string; hidden: boolean; author: string } | null;
 };
 
@@ -436,7 +446,14 @@ export async function loadPost(id: number): Promise<{ post: Post | null; replies
   return { post: posts[0] ?? null, replies, liked: likes.length > 0 };
 }
 
-export async function createPost(p: { activity: BoardId; place: string; title: string; body: string; photos?: string[] }): Promise<number> {
+export async function createPost(p: {
+  activity: BoardId;
+  place: string;
+  title: string;
+  body: string;
+  photos?: string[];
+  video?: string | null;
+}): Promise<number> {
   const me = currentUserId();
   if (!me) throw new Error('Please sign in first.');
   const rows = await db<{ id: number }[]>('posts?select=id', {
@@ -448,6 +465,7 @@ export async function createPost(p: { activity: BoardId; place: string; title: s
       title: p.title.trim(),
       body: p.body.trim(),
       ...(p.photos?.length ? { photos: p.photos } : {}),
+      ...(p.video ? { video: p.video } : {}),
     },
     prefer: 'return=representation',
   });
@@ -568,6 +586,127 @@ async function myPhotoPaths(): Promise<string[]> {
   }
 }
 
+/* ------------------------------------------------------------------ Videos (2026-12-09) */
+
+/**
+ * One short clip per post. The picker trims to 30 s and exports 720p H.264 on the phone; the server then pulls 4 still
+ * frames, runs the same Google check as photos, cuts to 30 s, re-encodes to 720p, strips location data and saves
+ * <name>.mp4 + a still <name>.jpg in the public post-videos bucket. Posts can only use videos that passed.
+ */
+export const MaxVideoSeconds = 30;
+export const MaxVideoBytes = 50 * 1024 * 1024;
+const VideoBucket = 'post-videos';
+const VideoInbox = 'video-inbox';
+const CheckUrl = 'https://saltcastflorida.com/api/video-check';
+
+export const videoUrl = (path: string) => `${SB_URL}/storage/v1/object/public/${VideoBucket}/${path}`;
+export const posterUrl = (path: string) => videoUrl(path.replace(/\.mp4$/, '.jpg'));
+
+/**
+ * Uploads a picked clip to the person's private video inbox, waits for the server check and returns the finished
+ * path in post-videos. Throws with the message to show. onStep gets short progress lines ("Uploading video… 40%").
+ * XMLHttpRequest, not fetch: Expo's fetch can't send React Native { uri, name, type } file parts.
+ */
+export async function uploadVideo(localUri: string, mime: string | null | undefined, onStep: (s: string) => void): Promise<string> {
+  const me = currentUserId();
+  const t = await token();
+  if (!me || !t) throw new Error('Please sign in first.');
+  const ext = /quicktime/i.test(mime ?? '') || /\.mov$/i.test(localUri) ? 'mov' : 'mp4';
+  const type = ext === 'mov' ? 'video/quicktime' : 'video/mp4';
+  const path = `${me}/${randomName()}.${ext}`;
+  const form = new FormData();
+  form.append('cacheControl', '3600');
+  form.append('', { uri: localUri, name: `video.${ext}`, type } as unknown as Blob);
+  onStep('Uploading video…');
+  const status = await new Promise<{ code: number; text: string }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${SB_URL}/storage/v1/object/${VideoInbox}/${path}`);
+    xhr.setRequestHeader('apikey', SB_KEY);
+    xhr.setRequestHeader('Authorization', `Bearer ${t}`);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.timeout = 300000;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total) onStep(`Uploading video… ${Math.round((e.loaded / e.total) * 100)}%`);
+    };
+    xhr.onload = () => resolve({ code: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => resolve({ code: 0, text: '' });
+    xhr.ontimeout = () => resolve({ code: 0, text: 'timed out' });
+    xhr.send(form);
+  });
+  if (status.code < 200 || status.code >= 300) {
+    let m = status.code ? `Video upload failed (${status.code}).` : "Couldn't upload the video. Check your connection and try again.";
+    try {
+      const j = JSON.parse(status.text) as { message?: string; error?: string };
+      if (/maximum allowed size|too large/i.test(j.message || j.error || '')) m = 'That video is too big (50 MB at most).';
+      else if (j.message || j.error) m = nice(j.message || j.error || m);
+    } catch {}
+    throw new Error(m);
+  }
+
+  onStep('Checking your video… (about a minute)');
+  let out: string;
+  try {
+    const r = await call(
+      CheckUrl,
+      { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ path }) },
+      30000,
+    );
+    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
+    if (!r.ok || !j.ok || !j.path) throw new Error(j.error || "Couldn't check the video. Please try again.");
+    out = j.path;
+  } catch (e) {
+    throw new Error(
+      (e as Error).name === 'AbortError' ? "Couldn't check the video. Check your connection and try again." : (e as Error).message,
+    );
+  }
+
+  const start = Date.now();
+  while (Date.now() - start < 360000) {
+    await new Promise((r) => setTimeout(r, 4000));
+    try {
+      const r = await call(`${CheckUrl}?path=${enc(out)}`, { headers: { Authorization: `Bearer ${(await token()) ?? t}` } }, 15000);
+      const j = (await r.json().catch(() => ({}))) as { status?: string; error?: string };
+      if (j.status === 'ok') return out;
+      if (j.status && j.status !== 'pending') throw new Error(j.error || "Couldn't check the video. Please try again.");
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError' && !/Network request failed/i.test((e as Error).message)) throw e;
+    }
+  }
+  throw new Error('The video check is taking too long. Please try again.');
+}
+
+/** Deletes a stored clip and its still (yours, or any for an admin). Never throws. */
+export async function deleteVideo(path: string | null | undefined) {
+  if (!path) return;
+  try {
+    const t = await token();
+    await call(`${SB_URL}/storage/v1/object/${VideoBucket}`, {
+      method: 'DELETE',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${t ?? SB_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: [path, path.replace(/\.mp4$/, '.jpg')] }),
+    });
+  } catch {}
+}
+
+/** Every clip and still in this person's video folder (for account deletion). */
+async function myVideoPaths(): Promise<string[]> {
+  const me = currentUserId();
+  const t = await token();
+  if (!me || !t) return [];
+  try {
+    const r = await call(`${SB_URL}/storage/v1/object/list/${VideoBucket}`, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: me, limit: 1000, offset: 0 }),
+    });
+    if (!r.ok) return [];
+    const j = (await r.json()) as { name: string; id: string | null }[];
+    return j.filter((f) => f.id).map((f) => `${me}/${f.name}`);
+  } catch {
+    return [];
+  }
+}
+
 export async function addReply(postId: number, body: string) {
   await db('replies', { method: 'POST', body: { post_id: postId, author: currentUserId(), body: body.trim() } });
 }
@@ -578,9 +717,10 @@ export async function setLike(postId: number, on: boolean) {
   else await db(`likes?post_id=eq.${postId}&user_id=eq.${me}`, { method: 'DELETE' });
 }
 
-export async function deleteItem(kind: 'post' | 'reply', id: number, photos?: string[] | null) {
+export async function deleteItem(kind: 'post' | 'reply', id: number, photos?: string[] | null, video?: string | null) {
   await db(`${kind === 'post' ? 'posts' : 'replies'}?id=eq.${id}`, { method: 'DELETE' });
   if (photos?.length) await deletePhotos(photos);
+  if (video) await deleteVideo(video);
 }
 
 export async function report(kind: 'post' | 'reply', id: number, reason: string) {
@@ -622,6 +762,17 @@ export async function postsThisWeek(): Promise<number> {
 /** Deletes the login, profile, posts and replies (Apple requires this in the app). */
 export async function deleteAccount() {
   await deletePhotos(await myPhotoPaths());
+  const vids = await myVideoPaths();
+  if (vids.length) {
+    try {
+      const t = await token();
+      await call(`${SB_URL}/storage/v1/object/${VideoBucket}`, {
+        method: 'DELETE',
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${t ?? SB_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: vids }),
+      });
+    } catch {}
+  }
   await db('rpc/delete_my_account', { method: 'POST', body: {} });
   await saveSession(null);
 }
@@ -629,7 +780,7 @@ export async function deleteAccount() {
 /* Admin (the owner): open reports, keep or remove, ban. Rules in the database allow these only for admins. */
 export async function loadReports(): Promise<Report[]> {
   return db<Report[]>(
-    'reports?select=*,posts(id,title,body,hidden,author,photos),replies(id,body,hidden,author)&handled=eq.false&order=created_at.desc',
+    'reports?select=*,posts(id,title,body,hidden,author,photos,video),replies(id,body,hidden,author)&handled=eq.false&order=created_at.desc',
   );
 }
 export async function closeReport(id: number) {
