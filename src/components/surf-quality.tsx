@@ -19,7 +19,7 @@ function tideWord(tides: TideEvent[] | undefined, at: number) {
 
 /**
  * Today tab, Surfing: a short line on how good the waves are right now (user, 2026-12-09), e.g.
- * "Fair: 2.9 ft weak wind swell at 6 s, cross wind from the N, a bit bumpy. Tide coming in."
+ * "Waves 2-3 ft · Fair: weak wind swell at 6 s, cross wind from the N, a bit bumpy. Tide coming in." (user: lead with the wave height range).
  * A Saltcast Local feature: free users see a locked teaser that opens the plan page, like the Score pill.
  */
 export function SurfQualityLine({
@@ -50,7 +50,8 @@ export function SurfQualityLine({
     <View style={styles.row} accessibilityLabel={`Wave quality. ${q.blurb}`}>
       <Icon name="water.waves" size={16} />
       <ThemedText type="small" style={styles.text}>
-        {q.blurb}
+        <ThemedText type="smallBold">{q.blurb.split(' · ')[0]}</ThemedText>
+        {` · ${q.blurb.split(' · ').slice(1).join(' · ')}`}
         {tideWord(tides, hour.time)}
       </ThemedText>
     </View>

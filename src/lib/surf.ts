@@ -50,8 +50,10 @@ export function surfJudge(i: SurfInput): SurfJudgement {
   side==="cross"?(w<=8?`light cross wind${from}`:w<=15?`cross wind${from}, a bit bumpy`:`strong cross wind${from}, choppy`):
   side==="onshore"?(w<=6?`light onshore wind${from}`:w<=10?`onshore wind${from}, choppy`:`onshore wind${from}, blown out`):`wind ${kt} kt`;
  const extra=f.filter(x=>/slides along|misses|Big |Dangerous/.test(x[1])).map(x=>/^Big /.test(x[1])?"Experienced surfers only":/^Dangerous/.test(x[1])?"Dangerous, stay out":x[1]);
- const blurb=size<1.2?`Flat: about ${ft} ft, not much to ride.`:
-  `${grade}: ${ft} ft ${kind}${per!=null?` at ${per} s`:""}${wtxt?`, ${wtxt}`:""}.${extra.length?" "+extra.join(". ")+".":""}`;
+ // Wave height as a range, like a surf report: 2.9 ft -> "2-3 ft", 6.5 ft -> "6-8 ft". Then the quality word and why.
+ const lo=size<1?0:Math.floor(size), range=`${lo}-${lo+(size>=6?2:1)} ft`;
+ const blurb=size<1.2?`Waves ${range} · Flat: not much to ride.`:
+  `Waves ${range} · ${grade}: ${kind}${per!=null?` at ${per} s`:""}${wtxt?`, ${wtxt}`:""}.${extra.length?" "+extra.join(". ")+".":""}`;
  const good=`Clean ${ft} ft ${kind}${per!=null?` at ${per} s`:""}${wtxt?`, ${wtxt.replace(/, clean faces|, smooth faces/,"")}`:""}`;
  return{st,sc,why:f,grade,blurb,good};
 }
