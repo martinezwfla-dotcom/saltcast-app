@@ -1,6 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { type ReactNode, useRef, useState } from 'react';
+import { Children, type ReactNode, useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,15 +18,26 @@ export function Screen({
   children,
   scroll = true,
   refreshControl,
+  topOnFocus = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
+  /** Start at the top each time this tab is opened, instead of where it was left. */
+  topOnFocus?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
 }) {
   const content = <View style={styles.content}>{children}</View>;
   const ref = useRef<ScrollViewInstance>(null);
   const [showTop, setShowTop] = useState(false);
   const insets = useSafeAreaInsets();
+  useFocusEffect(
+    useCallback(() => {
+      if (topOnFocus) {
+        ref.current?.scrollTo({ y: 0, animated: false });
+        setShowTop(false);
+      }
+    }, [topOnFocus]),
+  );
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       {scroll ? (
@@ -66,6 +78,33 @@ export function Card({ style, ...rest }: ViewProps) {
   return <View style={[styles.card, style]} {...rest} />;
 }
 
+/**
+ * Two equal columns of tiles, built as explicit rows of two.
+ * Never use flexWrap + percent flexBasis for this: on some cold launches iOS lays the
+ * screen out before the parent width is known, the percent resolves to 0 and every
+ * tile lands in one row of skinny columns (text wrapping letter by letter).
+ * Rows with flex: 1 children need no measured width, so this can't happen.
+ */
+export function TwoColumnGrid({ children, gap = Spacing.two }: { children: ReactNode; gap?: number }) {
+  const items = Children.toArray(children).filter(Boolean);
+  const rows: ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
+  return (
+    <View style={{ gap, alignSelf: 'stretch' }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', gap }}>
+          {row.map((item, c) => (
+            <View key={c} style={styles.gridCell}>
+              {item}
+            </View>
+          ))}
+          {row.length === 1 ? <View style={styles.gridCell} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Icon({ name, size = 20, color = C.accent }: { name: SymbolViewProps['name']; size?: number; color?: string }) {
   return <SymbolView name={name} size={size} tintColor={color} />;
 }
@@ -97,6 +136,37 @@ export function ScorePill({ verdict, score }: { verdict: Verdict; score: number 
     <View style={[styles.scorePill, { borderColor: `${c}88`, backgroundColor: `${c}26` }]}>
       <ThemedText style={[styles.scoreText, { color: c }]}>{score}/100</ThemedText>
     </View>
+  );
+}
+
+/**
+ * A small score next to a day's or an hour's rating: the number in the rating's color for Saltcast Local,
+ * a small lock (opens the plan page) on the free plan.
+ */
+export function ScoreTag({ verdict, score, show, onLocked }: { verdict: Verdict; score?: number; show: boolean; onLocked?: () => void }) {
+  if (score == null) return null;
+  if (show)
+    return (
+      <ThemedText type="smallBold" style={{ color: VerdictColor[verdict], fontVariant: ['tabular-nums'] }} accessibilityLabel={`Score ${score} out of 100`}>
+        {score}
+      </ThemedText>
+    );
+  return (
+    <Pressable onPress={onLocked} hitSlop={8} accessibilityRole="button" accessibilityLabel="Score with Saltcast Local">
+      <Icon name="lock.fill" size={11} color={C.maybe} />
+    </Pressable>
+  );
+}
+
+/** Free plan: where the score would be, a small locked pill that opens the plan page. */
+export function LockedScorePill({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel="Score with Saltcast Local" style={[styles.scorePill, styles.scoreLocked]}>
+      <Icon name="lock.fill" size={12} color={C.maybe} />
+      <ThemedText type="smallBold" style={{ color: C.textSecondary }}>
+        Score
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -162,6 +232,7 @@ export function Disclaimer() {
 }
 
 const styles = StyleSheet.create({
+  gridCell: { flex: 1, flexBasis: 0, minWidth: 0 },
   screen: { flex: 1, backgroundColor: C.background },
   toTop: {
     position: 'absolute',
@@ -201,6 +272,7 @@ const styles = StyleSheet.create({
   pillText: { color: C.background, fontWeight: 700, fontSize: 13, lineHeight: 18 },
   pillTextLarge: { fontSize: 16, lineHeight: 22 },
   scorePill: { borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 3, alignSelf: 'center' },
+  scoreLocked: { flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: C.border, backgroundColor: C.backgroundElement },
   scoreText: { fontWeight: 800, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
   // The chip row runs to the screen edges so the last chip slides off the side (reads as "swipe for more")
   // instead of being clipped inside the page margin.

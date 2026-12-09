@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { DayDetail } from '@/components/day-detail';
 import { dayKind, SkyIcon } from '@/components/sky-icon';
-import { Card, Icon, VerdictColor, VerdictPill } from '@/components/ui';
+import { Card, Icon, ScoreTag, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
+import { usePro } from '@/state/pro';
 import { moonInfo } from '@/lib/moon';
 import { Colors, Spacing } from '@/constants/theme';
 import type { Activity, ActivityId } from '@/data/activities';
@@ -75,7 +76,7 @@ function MoonStat({ time }: { time: number }) {
 export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot: Spot; units: Units }) {
   const relation = hour.windDir != null ? windRelation(hour.windDir, spot.facing) : null;
   return (
-    <View style={styles.grid}>
+    <TwoColumnGrid>
       <Stat
         icon="wind"
         label="Wind"
@@ -106,7 +107,7 @@ export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot
         detail={`${weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
       />
       <MoonStat time={hour.time} />
-    </View>
+    </TwoColumnGrid>
   );
 }
 
@@ -189,6 +190,8 @@ export function HourlyStrip({
 }) {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const width = useRef(0);
+  // Saltcast Local: each hour's 0-100 score in place of the rating dot.
+  const showScore = usePro().limits.score;
   // Keep the picked hour in view when it is moved from the charts.
   useEffect(() => {
     if (selected == null) return;
@@ -220,7 +223,13 @@ export function HourlyStrip({
             <ThemedText type="small" themeColor="textSecondary">
               {clock(h.time, utcOffset)}
             </ThemedText>
-            <View style={[styles.dot, { backgroundColor: VerdictColor[r.verdict] }]} />
+            {showScore ? (
+              <ThemedText type="smallBold" style={{ color: VerdictColor[r.verdict], fontVariant: ['tabular-nums'] }}>
+                {r.shown}
+              </ThemedText>
+            ) : (
+              <View style={[styles.dot, { backgroundColor: VerdictColor[r.verdict] }]} />
+            )}
             <Icon name={weatherSymbol(h.weatherCode, h.isDay)} size={20} color={C.text} />
             <ThemedText type="small" themeColor="textSecondary">
               {weatherShort(h.weatherCode, h.isDay)}
@@ -258,6 +267,8 @@ export function DailyForecast({
   forecast,
   spot,
   activityInfo,
+  hourlyDays = Infinity,
+  onLocked,
 }: {
   days: DaySummary[];
   units: Units;
@@ -269,13 +280,18 @@ export function DailyForecast({
   forecast?: Forecast;
   spot?: Spot;
   activityInfo?: Activity;
+  /** Days (from today) whose hour-by-hour details open; later ones show a lock and call onLocked (free plan). */
+  hourlyDays?: number;
+  onLocked?: () => void;
 }) {
   const whys = explainDays(days, activity, units, water, utcOffset, now);
+  const { limits, openPaywall } = usePro();
   const [open, setOpen] = useState<number | null>(null);
   const tappable = !!(forecast && spot && activityInfo);
   // Outlook days (11 to 14) have no rating, so no hour-by-hour details; they're always at the end.
   const firstOutlook = days.findIndex((d) => d.outlook);
   const rated = firstOutlook < 0 ? days.length : firstOutlook;
+  const openable = Math.min(rated, hourlyDays);
   return (
     <Card style={styles.daily}>
       {days.map((d, i) => {
@@ -284,14 +300,15 @@ export function DailyForecast({
             ? `${windSpeed(d.windMin, units).split(' ')[0]} to ${windSpeed(d.windMax, units)}`
             : windSpeed(d.windMax, units);
         const why = d.outlook ? undefined : whys[i];
-        const canOpen = tappable && i < rated;
+        const locked = tappable && i < rated && i >= openable && !!onLocked;
+        const canOpen = tappable && i < openable;
         return (
           <Pressable
             key={d.time}
-            disabled={!canOpen}
-            onPress={() => setOpen(i)}
-            accessibilityRole={canOpen ? 'button' : undefined}
-            accessibilityHint={canOpen ? 'Opens hour-by-hour details for this day' : undefined}
+            disabled={!canOpen && !locked}
+            onPress={() => (canOpen ? setOpen(i) : onLocked?.())}
+            accessibilityRole={canOpen || locked ? 'button' : undefined}
+            accessibilityHint={canOpen ? 'Opens hour-by-hour details for this day' : locked ? 'Hour by hour for this day comes with Saltcast Local' : undefined}
             style={({ pressed }) => [styles.dayBlock, i > 0 && styles.dayDivider, pressed && styles.dayPressed]}>
             <View style={styles.dayRow}>
               <View style={styles.dayName}>
@@ -318,6 +335,7 @@ export function DailyForecast({
                 ) : d.verdict ? (
                   <View style={styles.dayVerdict}>
                     <VerdictPill verdict={d.verdict} />
+                    <ScoreTag verdict={d.verdict} score={d.score} show={limits.score} onLocked={openPaywall} />
                     {d.window ? (
                       <ThemedText type="smallBold" style={[styles.noWrap, { color: VerdictColor[d.window.verdict] }]}>
                         {VerdictLabel[d.window.verdict]} {clock(d.window.start, utcOffset)} to {clock(d.window.end, utcOffset)}
@@ -363,10 +381,15 @@ export function DailyForecast({
                 {why.lead ? <ThemedText type="smallBold">{why.lead} </ThemedText> : null}
                 {why.text}
                 {canOpen ? <ThemedText type="smallBold" style={{ color: C.accent }}> Details ›</ThemedText> : null}
+                {locked ? <ThemedText type="smallBold" style={{ color: C.maybe }}> Hour by hour with Local ›</ThemedText> : null}
               </ThemedText>
             ) : canOpen ? (
               <ThemedText type="smallBold" style={{ color: C.accent }}>
                 Details ›
+              </ThemedText>
+            ) : locked ? (
+              <ThemedText type="smallBold" style={{ color: C.maybe }}>
+                Hour by hour with Local ›
               </ThemedText>
             ) : null}
           </Pressable>
@@ -375,8 +398,8 @@ export function DailyForecast({
       {tappable ? (
         <DayDetail
           index={open}
-          days={days.slice(0, rated)}
-          whys={whys.slice(0, rated)}
+          days={days.slice(0, openable)}
+          whys={whys.slice(0, openable)}
           forecast={forecast!}
           spot={spot!}
           activity={activityInfo!}
@@ -395,8 +418,7 @@ const HourCell = 80;
 
 const styles = StyleSheet.create({
   statAction: { marginTop: 6, alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: '45%', gap: Spacing.one },
+  stat: { flex: 1, gap: Spacing.one },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statValue: { fontSize: 20, lineHeight: 26, fontWeight: 700 },
   tideRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

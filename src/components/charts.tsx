@@ -16,7 +16,12 @@ const C = Colors.dark;
 
 type Series = { values: (number | null)[]; color: string; fill?: boolean; label: string };
 
-/** A small 72-hour line chart: night shaded, a line per series, a dashed reference line if given. */
+/** "next 48 hours", or "next 7 days" for a week. */
+export function spanText(n: number) {
+  return n > 96 ? `next ${Math.round(n / 24)} days` : `next ${n} hours`;
+}
+
+/** A small hourly line chart: night shaded, a line per series, a dashed reference line if given. */
 function LineChart({
   hours,
   series,
@@ -97,7 +102,7 @@ function LineChart({
       onAccessibilityAction={(e) => onSel(Math.max(0, Math.min(n - 1, sel + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
       {...pan.panHandlers}>
       {width > 0 ? (
-        <Svg width={width} height={H} accessibilityLabel={`72-hour chart in ${unit}`}>
+        <Svg width={width} height={H} accessibilityLabel={`Hourly chart in ${unit}`}>
           {bands.map(([a, b]) => (
             <Rect
               key={a}
@@ -119,7 +124,8 @@ function LineChart({
           ))}
           {hours.map((h, i) => {
             const label = clock(h.time, utcOffset);
-            if (label !== '12am' && label !== '12pm') return null;
+            // A week (Saltcast Local): day names only, no noon marks.
+            if (label !== '12am' && (label !== '12pm' || n > 96)) return null;
             return (
               <SvgText key={'x' + i} x={x(i)} y={H - 6} fontSize={11} fill={C.textSecondary} textAnchor="middle">
                 {label === '12am' ? weekday(h.time, utcOffset) : 'noon'}
@@ -207,7 +213,7 @@ function tideCurve(hours: HourForecast[], tides: TideEvent[]): (number | null)[]
   });
 }
 
-/** Wind, seas and tide for the next 72 hours, as on the website. Touch any chart to read that hour on all three. */
+/** Wind, seas and tide for the hours shown (48 free, 7 days with Saltcast Local). Touch any chart to read that hour on all three. */
 export function ForecastCharts({
   hours,
   units,
@@ -224,7 +230,7 @@ export function ForecastCharts({
   now: number;
   inshore?: boolean;
   tides?: TideEvent[];
-  /** Optional: the selected hour, shared with the 72-hour strip. */
+  /** Optional: the selected hour, shared with the hour strip. */
   sel?: number;
   onSel?: (i: number) => void;
 }) {
@@ -264,7 +270,9 @@ export function ForecastCharts({
           const i = hours.findIndex((x) => Math.abs(x.time - t.time) <= 30 * 60 * 1000);
           return i < 0 ? null : { i, label: `${t.type === 'high' ? 'H' : 'L'} ${clock(t.time, utcOffset).replace(/m$/, '')}`, up: t.type === 'high' };
         })
-        .filter((m): m is { i: number; label: string; up: boolean } => m != null),
+        .filter((m): m is { i: number; label: string; up: boolean } => m != null)
+        // Over a week the high/low labels would pile up; the line still shows them.
+        .filter(() => hours.length <= 96),
     [hours, tides, utcOffset],
   );
   const hasTide = tide.some((v) => v != null);
@@ -283,7 +291,7 @@ export function ForecastCharts({
         Tap an hour above, or touch or drag across any chart. The hours, charts and moon all move together.
       </ThemedText>
       <Card style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold">Wind, next 72 hours ({windUnit})</ThemedText>
+        <ThemedText type="smallBold">Wind, {spanText(hours.length)} ({windUnit})</ThemedText>
         <Key items={[{ color: C.accent, label: 'Sustained' }, { color: gustColor, label: 'Gusts' }]} />
         <LineChart
           {...common}
@@ -298,7 +306,7 @@ export function ForecastCharts({
       </Card>
       <Card style={{ gap: Spacing.two }}>
         <ThemedText type="smallBold">
-          {inshore ? 'Bay chop' : 'Seas and swell'}, next 72 hours ({seaUnit})
+          {inshore ? 'Bay chop' : 'Seas and swell'}, {spanText(hours.length)} ({seaUnit})
         </ThemedText>
         <Key
           items={
@@ -334,7 +342,7 @@ export function ForecastCharts({
       </Card>
       {hasTide ? (
         <Card style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold">Tide, next 72 hours ({seaUnit} above low water)</ThemedText>
+          <ThemedText type="smallBold">Tide, {spanText(hours.length)} ({seaUnit} above low water)</ThemedText>
           <LineChart
             {...common}
             unit={seaUnit}

@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { dayKind, hourKind, SkyIcon } from '@/components/sky-icon';
 import { TrendText } from '@/components/trend-text';
-import { Card, Icon, VerdictColor, VerdictPill } from '@/components/ui';
+import { UnlockRow } from '@/components/paywall';
+import { Card, Icon, LockedScorePill, ScorePill, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
+import { usePro } from '@/state/pro';
 import { Colors, Spacing } from '@/constants/theme';
 import type { Activity } from '@/data/activities';
 import type { Spot } from '@/data/spots';
@@ -102,6 +104,12 @@ function Body({
   onClose: () => void;
 }) {
   const off = forecast.utcOffset * 1000;
+  const { limits, openPaywall } = usePro();
+  // The plan page is its own full-screen sheet: close this one first, then open it.
+  const unlock = () => {
+    onClose();
+    setTimeout(openPaywall, 450);
+  };
   const dayOf = (t: number) => Math.floor((t + off) / 86400000);
   const day = dayOf(d.time);
   const hours = forecast.hours.filter((h) => dayOf(h.time) === day && h.time + 3600 * 1000 > now);
@@ -165,7 +173,14 @@ function Body({
               <TrendText steps={d.trend} utcOffset={forecast.utcOffset} afterPill />
             </>
           ) : d.verdict ? (
-            <VerdictPill verdict={d.verdict} />
+            <>
+              <VerdictPill verdict={d.verdict} />
+              {d.score == null ? null : limits.score ? (
+                <ScorePill verdict={d.verdict} score={d.score} />
+              ) : (
+                <LockedScorePill onPress={unlock} />
+              )}
+            </>
           ) : null}
           {d.trend ? null : d.window ? (
             <ThemedText type="smallBold" style={{ color: VerdictColor[d.window.verdict] }}>
@@ -186,7 +201,7 @@ function Body({
           </ThemedText>
         ) : null}
 
-        <View style={styles.stats}>
+        <TwoColumnGrid>
           <Stat
             label="Wind"
             value={wind}
@@ -218,7 +233,7 @@ function Body({
               detail="Roughly sunrise to sunset"
             />
           ) : null}
-        </View>
+        </TwoColumnGrid>
 
         {tides.length ? (
           <ThemedText type="small">
@@ -255,7 +270,8 @@ function Body({
             </ThemedText>
           </View>
           {hours.map((h) => {
-            const v = rateHour(h, activity, spot).verdict;
+            const r = rateHour(h, activity, spot);
+            const v = r.verdict;
             const seas = activity.id === 'surfing' ? Math.max(h.waveHeight ?? 0, h.swellHeight ?? 0) : h.waveHeight;
             return (
               <View key={h.time} style={[styles.row, !h.isDay && styles.night]}>
@@ -264,7 +280,13 @@ function Body({
                 </ThemedText>
                 <View style={[styles.cIcon, styles.iconCell]}>
                   <SkyIcon kind={hourKind(h)} size={22} />
-                  <View style={[styles.dot, { backgroundColor: VerdictColor[v] }]} />
+                  {limits.score ? (
+                    <ThemedText type="smallBold" style={{ color: VerdictColor[v], fontSize: 12, fontVariant: ['tabular-nums'] }}>
+                      {r.shown}
+                    </ThemedText>
+                  ) : (
+                    <View style={[styles.dot, { backgroundColor: VerdictColor[v] }]} />
+                  )}
                 </View>
                 <ThemedText type="small" style={styles.cWind}>
                   {compass(h.windDir)} {h.wind != null ? Math.round(h.wind) : '–'}
@@ -286,8 +308,12 @@ function Body({
           })}
         </Card>
         <ThemedText type="small" themeColor="textSecondary">
-          Wind in {units === 'metric' ? 'km/h' : 'knots'}. The dot is the {activity.name.toLowerCase()} rating for that hour.
+          Wind in {units === 'metric' ? 'km/h' : 'knots'}.{' '}
+          {limits.score
+            ? `The colored number is the ${activity.name.toLowerCase()} score for that hour, in its rating's color.`
+            : `The dot is the ${activity.name.toLowerCase()} rating for that hour.`}
         </ThemedText>
+        {limits.score ? null : <UnlockRow text="See a 0-100 score for every hour with Saltcast Local" onPress={unlock} />}
       </ScrollView>
     </>
   );
@@ -344,8 +370,7 @@ const styles = StyleSheet.create({
   dayTitle: { fontSize: 28, lineHeight: 34, fontWeight: 800 },
   rate: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   why: { fontSize: 16, lineHeight: 23 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: '45%', gap: 2 },
+  stat: { flex: 1, gap: 2 },
   statValue: { fontSize: 19, lineHeight: 25, fontWeight: 700 },
   table: { paddingVertical: Spacing.one, gap: 0 },
   row: {

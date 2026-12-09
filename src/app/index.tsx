@@ -14,7 +14,7 @@ import { WeatherBackdrop } from '@/components/weather-backdrop';
 import { BuoyCard, SafetyAlerts, WaterPicker } from '@/components/extras';
 import { ThemedText } from '@/components/themed-text';
 import { hourKind, SkyIcon } from '@/components/sky-icon';
-import { ActivityPicker, Card, Disclaimer, Icon, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
+import { ActivityPicker, Card, Disclaimer, Icon, LockedScorePill, openWebsite, Screen, ScorePill, VerdictPill, WebsiteButton } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { getSpot, notSurfSpot } from '@/data/spots';
@@ -33,17 +33,17 @@ import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
 import { UnlockRow } from '@/components/paywall';
-import { LocalLimits, PlanName } from '@/lib/pro';
+import { FreeLimits, LocalLimits, PlanName } from '@/lib/pro';
 
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
   const { onStar } = useAutoAlerts();
-  const { isPro, limits } = usePro();
+  const { isPro, limits, openPaywall } = usePro();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
   const baseSpot = getSpot(spotId);
-  // The hour picked on the 72-hour strip or the charts; both stay in step.
+  // The hour picked on the hour strip or the charts; both stay in step.
   const [sel, setSel] = useState(0);
   const { forecast, loading, error, refresh, offline } = useForecast(spotId, water);
   const now = useNow();
@@ -54,7 +54,7 @@ export default function TodayScreen() {
   const rating = hour ? rateHour(hour, activity, spot) : undefined;
   // Surfing at a town with no surf break: no rating, a note and the closest surf spot instead.
   const noSurf = notSurfSpot(activityId, spot);
-  const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1)[0] : undefined;
+  const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1, limits.bestHours)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
 
   return (
@@ -129,7 +129,8 @@ export default function TodayScreen() {
                 ) : (
                   <>
                     <VerdictPill verdict={rating.verdict} large />
-                    <ScorePill verdict={rating.verdict} score={rating.shown} />
+                    {/* The 0-100 score is a Saltcast Local feature (user, 2026-12-08); the rating itself stays free. */}
+                    {limits.score ? <ScorePill verdict={rating.verdict} score={rating.shown} /> : <LockedScorePill onPress={openPaywall} />}
                   </>
                 )}
               </View>
@@ -172,7 +173,7 @@ export default function TodayScreen() {
               </Pressable>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                No good daylight window in the next 72 hours.
+                No good daylight window in the {limits.bestHours > 96 ? 'next 7 days' : `next ${limits.bestHours} hours`}.
               </ThemedText>
             )}
             {noSurf ? null : (
@@ -194,6 +195,15 @@ export default function TodayScreen() {
               </ThemedText>
             </Pressable>
             )}
+            {isPro ? null : (
+              <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
+                <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
+                <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+                  Plan like a local: the 0-100 score, 14 days, bite times, every alert
+                </ThemedText>
+                <Icon name="chevron.right" size={12} />
+              </Pressable>
+            )}
           </Card>
 
           <LightningBanner spot={spot} onRadar={() => router.navigate({ pathname: '/radar', params: { show: 'radar', at: String(Date.now()) } })} />
@@ -210,9 +220,9 @@ export default function TodayScreen() {
 
           {noSurf ? null : (
           <>
-          <ThemedText type="smallBold">Next 72 hours</ThemedText>
+          <ThemedText type="smallBold">{limits.hourlyHours > 96 ? `Next ${Math.round(limits.hourlyHours / 24)} days, hour by hour` : `Next ${limits.hourlyHours} hours`}</ThemedText>
           <HourlyStrip
-            hours={forecast.hours.slice(index, index + 72)}
+            hours={forecast.hours.slice(index, index + limits.hourlyHours)}
             activity={activity}
             spot={spot}
             units={units}
@@ -221,11 +231,12 @@ export default function TodayScreen() {
             selected={sel}
             onSelect={setSel}
           />
+          {isPro ? null : <UnlockRow text={`See ${Math.round(LocalLimits.hourlyHours / 24)} days hour by hour with ${PlanName}`} />}
           </>
           )}
 
           <ForecastCharts
-            hours={forecast.hours.slice(index, index + 72)}
+            hours={forecast.hours.slice(index, index + limits.hourlyHours)}
             units={units}
             utcOffset={forecast.utcOffset}
             now={now}
@@ -253,13 +264,15 @@ export default function TodayScreen() {
             forecast={forecast}
             spot={spot}
             activityInfo={activity}
+            hourlyDays={limits.hourlyDays}
+            onLocked={openPaywall}
           />
           {days.some((d) => d.outlook) ? (
             <ThemedText type="small" themeColor="textSecondary">
               Outlook days are too far out to rate. They show the wind, rain and temperature trend.
             </ThemedText>
           ) : null}
-          {isPro ? null : <UnlockRow text={`See ${LocalLimits.forecastDays} days with ${PlanName}`} />}
+          {isPro ? null : <UnlockRow text={`See days ${FreeLimits.forecastDays + 1} to ${LocalLimits.forecastDays} with ${PlanName}`} />}
           </>
           )}
 
@@ -335,6 +348,7 @@ const styles = StyleSheet.create({
   },
   verdictCard: { alignItems: 'flex-start', gap: Spacing.two, overflow: 'hidden' },
   nextBest: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  localLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 },
   updated: { textAlign: 'center' },
   share: {
     flexDirection: 'row',

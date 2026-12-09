@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
+import { AlertSettings } from '@/components/alert-settings';
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, Spacing } from '@/constants/theme';
 import { getSpot, Spots } from '@/data/spots';
@@ -26,11 +27,11 @@ export default function RadarScreen() {
   const { show, at } = useLocalSearchParams<{ show?: string; at?: string }>();
   const [opened, setOpened] = useState<string>();
   // The lightning banner opens it straight to the radar.
-  if ((show === 'tropics' || show === 'radar' || show === 'news' || show === 'wind') && at !== opened) {
+  if ((show === 'tropics' || show === 'radar' || show === 'news' || show === 'wind' || show === 'alerts') && at !== opened) {
     setOpened(at);
     if (mode !== show) {
       setMode(show);
-      setLoading(true);
+      setLoading(show !== 'alerts');
       setFailed(false);
     }
   }
@@ -38,7 +39,7 @@ export default function RadarScreen() {
     if (m === mode) return;
     setFull(false);
     setMode(m);
-    setLoading(true);
+    setLoading(m !== 'alerts');
     setFailed(false);
   };
 
@@ -97,7 +98,7 @@ export default function RadarScreen() {
         <ThemedText style={styles.title}>{Modes[mode].title}</ThemedText>
         <ThemedText themeColor="textSecondary">{Modes[mode].sub(spot.name)}</ThemedText>
         <View style={styles.segment}>
-          {(['radar', 'wind', 'news', 'tropics'] as const).map((m) => (
+          {(['radar', 'wind', 'news', 'tropics', 'alerts'] as const).map((m) => (
             <Pressable
               key={m}
               onPress={() => pick(m)}
@@ -111,6 +112,11 @@ export default function RadarScreen() {
           ))}
         </View>
       </View>
+      {mode === 'alerts' ? (
+        <ScrollView style={styles.map} contentContainerStyle={styles.alerts}>
+          <AlertSettings />
+        </ScrollView>
+      ) : (
       <View style={styles.map}>
         {failed ? (
           <ThemedText themeColor="textSecondary" style={styles.message}>
@@ -121,8 +127,9 @@ export default function RadarScreen() {
         )}
         {loading && !failed ? <ActivityIndicator style={StyleSheet.absoluteFill} color={Colors.dark.accent} /> : null}
       </View>
+      )}
       {/* Full screen map: the same page with the map already expanded. Its shrink button closes this. */}
-      <Modal visible={full && mode !== 'news'} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+      <Modal visible={full && mode !== 'news' && mode !== 'alerts'} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
         <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
           {full ? web(true) : null}
         </View>
@@ -131,13 +138,14 @@ export default function RadarScreen() {
   );
 }
 
-type Mode = 'radar' | 'wind' | 'news' | 'tropics';
+type Mode = 'radar' | 'wind' | 'news' | 'tropics' | 'alerts';
 
 const Modes: Record<Mode, { label: string; title: string; sub: (name: string) => string }> = {
   radar: { label: 'Radar', title: 'Radar', sub: (n) => `Rain, lightning and storm warnings near ${n}` },
   wind: { label: 'Wind', title: 'Live Wind', sub: () => 'Measured wind across Florida. Tap a spot to open it' },
   news: { label: 'News', title: 'Florida Weather News', sub: () => 'Alerts and weather headlines from all over Florida' },
   tropics: { label: 'Tropics', title: 'Tropics', sub: () => 'Tropical storms, hurricanes, the forecast cone and when they reach Florida' },
+  alerts: { label: 'Alerts', title: 'Alerts', sub: () => 'Rain, lightning, warnings and Favorable alerts for your spots' },
 };
 
 /** The website's hurricane tracker: NHC storms and cone, Florida timing, NWS alerts, outlooks and satellite. */
@@ -154,6 +162,7 @@ const styles = StyleSheet.create({
   web: { flex: 1, backgroundColor: Colors.dark.background },
   full: { flex: 1, backgroundColor: Colors.dark.background },
   message: { padding: Spacing.four, textAlign: 'center' },
+  alerts: { padding: Spacing.three, paddingBottom: Spacing.four },
   segment: { flexDirection: 'row', gap: 6, paddingTop: Spacing.two },
   segItem: {
     flex: 1,

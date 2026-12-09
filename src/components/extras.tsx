@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { UnlockRow } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { NearbyPanel, nearbyTitle } from '@/components/nearby';
 import { Card, Icon, VerdictPill } from '@/components/ui';
@@ -225,15 +226,28 @@ export function LocalCard({ spot, activityId }: { spot: Spot; activityId: Activi
 }
 
 /** Incoming and outgoing tide stretches in daylight for today and the next two days. */
-export function TideFishingCard({ forecast, spot, now, days: span = 3 }: { forecast: Forecast; spot: Spot; now: number; days?: number }) {
-  const days = tideFishing(forecast, spot, now, span);
+export function TideFishingCard({
+  forecast,
+  spot,
+  now,
+  days: span = 3,
+  locked = false,
+}: {
+  forecast: Forecast;
+  spot: Spot;
+  now: number;
+  days?: number;
+  /** Free plan: a teaser (today's stretches with the times hidden) and an unlock line. */
+  locked?: boolean;
+}) {
+  const days = tideFishing(forecast, spot, now, locked ? 1 : span);
   const near = nearestArea(spot.lat, spot.lon);
   const season = near?.exact ? near.area.season : undefined;
   if (!days.length && !season) return null;
   const off = forecast.utcOffset;
   return (
     <Card>
-      <ThemedText style={styles.title}>Best fishing times</ThemedText>
+      <ThemedText style={styles.title}>Bite times</ThemedText>
       {season ? (
         <ThemedText type="small">
           <ThemedText type="smallBold" themeColor="accent">
@@ -254,15 +268,16 @@ export function TideFishingCard({ forecast, spot, now, days: span = 3 }: { forec
               <View key={s.start} style={[styles.stretch, s.best && styles.stretchBest]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <ThemedText type="smallBold">
-                    {clock(s.start, off)} to {clock(s.end, off)}
+                    {locked ? '•• to ••' : `${clock(s.start, off)} to ${clock(s.end, off)}`}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {s.direction} tide · {s.range.toFixed(1)} ft
-                    {s.prime ? ` · ${s.prime}` : ''}
+                    {s.direction} tide
+                    {locked ? '' : ` · ${s.range.toFixed(1)} ft`}
+                    {!locked && s.prime ? ` · ${s.prime}` : ''}
                     {s.best ? ' · Best bet' : ''}
                   </ThemedText>
                 </View>
-                {s.verdict ? <VerdictPill verdict={s.verdict} /> : null}
+                {locked ? <Icon name="lock.fill" size={14} color={C.maybe} /> : s.verdict ? <VerdictPill verdict={s.verdict} /> : null}
               </View>
             ))
           ) : (
@@ -272,6 +287,7 @@ export function TideFishingCard({ forecast, spot, now, days: span = 3 }: { forec
           )}
         </View>
       ))}
+      {locked ? <UnlockRow text="See bite times for the full week with Saltcast Local" /> : null}
     </Card>
   );
 }

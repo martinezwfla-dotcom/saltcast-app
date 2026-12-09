@@ -38,6 +38,8 @@ export type DaySummary = {
    * A calm morning doesn't make a windy afternoon a Go; the better window is shown separately.
    */
   verdict?: Verdict;
+  /** The day's 0-100 score: the lowest score among the hours with the day's rating (Saltcast Local shows it). */
+  score?: number;
   /** The longest daylight stretch at the best hour's verdict, when it beats the day's rating. */
   window?: { start: number; end: number; verdict: Verdict };
   /**
@@ -117,7 +119,7 @@ export function summarizeDays(forecast: Forecast, activity: Activity, spot: Spot
   return rateDays(forecast, activity, spot, now, days).map((d, i) => {
     const noSeas = i >= 7 && d.waveMax == null;
     if (i + 1 < OutlookFromDay && !noSeas) return d;
-    return { ...d, outlook: true, verdict: undefined, window: undefined, best: undefined, trend: undefined, reasons: [] };
+    return { ...d, outlook: true, verdict: undefined, score: undefined, window: undefined, best: undefined, trend: undefined, reasons: [] };
   });
 }
 
@@ -194,6 +196,7 @@ function rateDays(forecast: Forecast, activity: Activity, spot: Spot, now: numbe
         reasons: worst ? worstReasons(rated, worst.rating.verdict) : [],
         best,
         verdict,
+        score: worst ? Math.min(...rated.filter((r) => r.rating.verdict === worst.rating.verdict).map((r) => r.rating.shown)) : undefined,
         window,
         trend: d === today ? trendOf(rated, relevant.length > 0 && relevant[0].isDay) : undefined,
       };

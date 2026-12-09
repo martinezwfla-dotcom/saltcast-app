@@ -38,15 +38,53 @@ export const ProStorageKey = 'saltcast.pro.v1';
 export type PlanLimits = {
   /** Days in the daily forecast. Days 11 to 14 are an "outlook" with no rating. */
   forecastDays: number;
-  /** Hours ahead that Best times looks. */
+  /** Hours ahead that Best windows looks. */
   bestHours: number;
   /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
   ratingAlertSpots: number;
-  /** New Salt Social posts a week. Reading, replies and likes are never limited. */
+  /** Hours on the Today hour strip and charts (free 48, Saltcast Local 7 days, user 2026-12-09). */
+  hourlyHours: number;
+  /** Days whose hour-by-hour details open (today counts as the first). */
+  hourlyDays: number;
+  /**
+   * The full week of Bite times plus the "Fish on!" alert. Free still sees Bite times for the same 48 hours as
+   * Best windows (user, 2026-12-09); days come from bestHours.
+   */
+  biteTimes: boolean;
+  /** Improving and worsening condition alerts. Rain coming, lightning and warnings are always free. */
+  changeAlerts: boolean;
+  /** The 0-100 score on the rating card. The Favorable / Marginal / Unfavorable rating is always free. */
+  score: boolean;
+  /** Salt Social: create an account and post. Everyone can read. */
+  socialAccount: boolean;
+  /** New Salt Social posts a week (members). */
   socialPostsPerWeek: number;
 };
-export const FreeLimits: PlanLimits = { forecastDays: 5, bestHours: 72, ratingAlertSpots: 1, socialPostsPerWeek: 3 };
-export const LocalLimits: PlanLimits = { forecastDays: 14, bestHours: 7 * 24, ratingAlertSpots: Infinity, socialPostsPerWeek: Infinity };
+/** Final split, user-approved 2026-12-08 (free vs Saltcast Local lists). */
+export const FreeLimits: PlanLimits = {
+  forecastDays: 5,
+  bestHours: 48,
+  ratingAlertSpots: 1,
+  hourlyHours: 48,
+  hourlyDays: 2,
+  biteTimes: false,
+  score: false,
+  changeAlerts: false,
+  socialAccount: false,
+  socialPostsPerWeek: 0,
+};
+export const LocalLimits: PlanLimits = {
+  forecastDays: 14,
+  bestHours: 7 * 24,
+  ratingAlertSpots: Infinity,
+  hourlyHours: 7 * 24,
+  hourlyDays: 14,
+  biteTimes: true,
+  score: true,
+  changeAlerts: true,
+  socialAccount: true,
+  socialPostsPerWeek: Infinity,
+};
 
 export function limitsFor(isPro: boolean): PlanLimits {
   return isPro ? LocalLimits : FreeLimits;
@@ -61,43 +99,49 @@ export const TestFreeKey = 'saltcast.pro.testfree.v1';
 /** What Pro adds. Shown on the paywall; the first ones are built, the rest are marked "coming". */
 export const ProPerks: { title: string; text: string; icon: string; ready: boolean }[] = [
   {
-    title: '14-day forecast',
-    text: 'Two weeks ahead instead of 5 days. Days 11 to 14 are an outlook for wind and rain.',
+    title: '0-100 scores, now and ahead',
+    text: 'How good it really is, from 0 to 100, for right now, every forecast day and every hour, on top of the free Favorable, Marginal or Unfavorable rating. 100 means near perfect for your activity: glassy water for fishing, boating, diving and paddling, clean waves for surfing, a steady breeze for sailing.',
+    icon: 'gauge.with.dots.needle.67percent',
+    ready: true,
+  },
+  {
+    title: '14-day forecast, 7 days hour by hour',
+    text: 'Daily ratings for 14 days instead of 5 (days 11 to 14 are an outlook for wind and rain), and hour by hour with wind, seas and tide charts for the next 7 days instead of 48 hours.',
     icon: 'calendar',
     ready: true,
   },
   {
-    title: 'Best times for the week',
-    text: 'The best hours and best fishing times (moving tides) for the next 7 days instead of 72 hours.',
+    title: 'Best windows for the whole week',
+    text: 'The best windows for the next 7 days instead of 48 hours.',
     icon: 'clock.fill',
     ready: true,
   },
   {
-    title: 'Alerts for all your spots',
-    text: 'Favorable, improving and worsening alerts for every favorite. Free alerts cover 1 favorite plus where you are. Warnings always come for every spot.',
+    title: 'Bite times for the whole week',
+    text: 'When fish feed on the moving tide for the whole week instead of today and tomorrow, with a "Fish on!" alert when the best bite starts.',
+    icon: 'fish.fill',
+    ready: true,
+  },
+  {
+    title: 'Improving and worsening alerts',
+    text: 'Know when conditions turn better or worse at every favorite, with spoken sounds like "Lines in!" and "Surf\'s up!". Rain, lightning and warnings stay free.',
     icon: 'bell.fill',
     ready: true,
   },
   {
-    title: 'Unlimited Salt Social',
-    text: 'Post as often as you like. Free accounts can read, reply and like everything, and make 3 posts a week.',
+    title: 'Favorable alerts for every spot',
+    text: 'Free covers 1 favorite plus where you are. Saltcast Local covers all your favorites.',
+    icon: 'star.fill',
+    ready: true,
+  },
+  {
+    title: 'Join Salt Social',
+    text: 'Make an account to post, reply and like. Anyone can read for free.',
     icon: 'bubble.left.and.bubble.right.fill',
     ready: true,
   },
   {
-    title: 'Spoken alert sounds',
-    text: 'Alerts say "Lines in!", "Surf\'s up!" or "Fish on!" so you know what\'s up without looking.',
-    icon: 'speaker.wave.3.fill',
-    ready: true,
-  },
-  {
-    title: 'Live measured wind',
-    text: 'Real readings from NOAA stations next to the forecast, and alerts when the wind picks up for real.',
-    icon: 'wind',
-    ready: false,
-  },
-  {
-    title: 'Your own alerts',
+    title: 'Your own wind and wave alerts',
     text: 'Set your own wind, seas and tide limits for each spot.',
     icon: 'bell.badge.fill',
     ready: false,
@@ -107,6 +151,18 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     text: 'The best hours this week at your spots, sent as a morning summary.',
     icon: 'calendar.badge.clock',
     ready: false,
+  },
+  {
+    title: 'Local Verified readings',
+    text: 'Every hour we compare the forecast with real wind stations and wave buoys near your spot, and correct it where it has been running high or low. You see live measured wind and seas next to the forecast, and a green Local Verified check on the rating when your spot has been checked. Not every spot has a nearby station or buoy yet.',
+    icon: 'checkmark.seal.fill',
+    ready: false,
+  },
+  {
+    title: 'No ads',
+    text: 'When ads arrive in the free app, Saltcast Local stays ad-free.',
+    icon: 'nosign',
+    ready: true,
   },
 ];
 

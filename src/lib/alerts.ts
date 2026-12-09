@@ -23,7 +23,7 @@ export type AlertSettings = { enabled: boolean; activities: ActivityId[] };
 export const DefaultAlerts: AlertSettings = { enabled: false, activities: [] };
 
 /** What the alert check needs from the saved settings. voiceAlerts false (or no Pro) plays the normal iPhone sound. */
-export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean };
+export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean; biteAlerts?: boolean };
 
 /**
  * Spoken sounds bundled with the app (app.json, expo-notifications "sounds"): each says the activity's
@@ -160,8 +160,9 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
       }
     }
 
-    // Fish on!: when the day's best moving-tide stretch (Best fishing times) is Favorable, an alert as it starts.
-    if (alerts.activities.includes('fishing')) {
+    // Fish on!: when the day's best moving-tide stretch (Bite times) is Favorable, an alert as it starts.
+    // Bite times are a Saltcast Local feature, so Fish on! is too.
+    if (alerts.activities.includes('fishing') && input.biteAlerts !== false) {
       for (const day of tideFishing(forecast, spot, now)) {
         const s = day.stretches.find((x) => x.best && x.verdict === 'go');
         if (!s || s.start <= now) continue;
@@ -223,6 +224,7 @@ if (Platform.OS !== 'web') {
         customSpots: Array.isArray(s.customSpots) ? s.customSpots : [],
         // Spoken sounds are a Saltcast Local perk; everyone else gets the normal iPhone sound.
         voiceAlerts: (s as { voiceAlerts?: boolean }).voiceAlerts !== false && pro,
+        biteAlerts: limitsFor(pro).biteTimes,
       });
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {

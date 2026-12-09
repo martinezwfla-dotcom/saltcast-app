@@ -62,7 +62,7 @@ function AlertsSync() {
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
-    const input = { alerts, favorites: alertSpots, customSpots, voiceAlerts };
+    const input = { alerts, favorites: alertSpots, customSpots, voiceAlerts, biteAlerts: limits.biteTimes };
     const on = alerts.enabled && alerts.activities.length > 0 && favorites.length > 0;
     setBackgroundAlerts(on);
     const timer = setTimeout(() => refreshAlerts(input).catch(() => {}), 1500);
@@ -74,7 +74,7 @@ function AlertsSync() {
       sub.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, alerts, alertSpots.join('|'), customSpots, voiceAlerts]);
+  }, [loaded, alerts, alertSpots.join('|'), customSpots, voiceAlerts, limits.biteTimes]);
 
   return Platform.OS === 'web' ? null : (
     <>
@@ -94,18 +94,20 @@ function ChangeAlertsSync() {
   const { isPro, limits } = usePro();
   const voiceAlerts = voiceSetting && isPro;
   const ratingSpots = limits.ratingAlertSpots;
+  const changes = limits.changeAlerts;
   const key =
     (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
     (voiceAlerts ? '' : '#quiet') +
-    '#r' + ratingSpots;
+    '#r' + ratingSpots +
+    (changes ? '' : '#nochg');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);

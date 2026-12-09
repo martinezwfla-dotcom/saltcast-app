@@ -20,6 +20,7 @@ import {
   type BoardId,
   type Post,
 } from '@/lib/social';
+import { PlanName } from '@/lib/pro';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
 import { useSocial } from '@/state/social';
@@ -55,7 +56,7 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
   const { activityId } = useSettings();
-  const { openPaywall } = usePro();
+  const { openPaywall, limits } = usePro();
   const { ready, userId, profile, reloadProfile, linkResult, clearLinkResult } = useSocial();
   const [sheet, setSheet] = useState<SheetState>(null);
   const next = useRef<Next>(null);
@@ -126,6 +127,14 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
 
   /** Runs `then` when signed in with a profile; otherwise signs in / makes the profile first. */
   const need = (n: Next, then?: () => void) => {
+    // Free plan: read everything; an account (posting, replies, likes) comes with Saltcast Local (user, 2026-12-08).
+    if (!limits.socialAccount && !profile?.is_admin) {
+      Alert.alert('Join Salt Social', `Reading Salt Social is free. Posting, replying and liking come with ${PlanName}.`, [
+        { text: 'Not now', style: 'cancel' },
+        { text: `See ${PlanName}`, onPress: () => (sheet ? upgrade() : openPaywall()) },
+      ]);
+      return;
+    }
     if (!userId) {
       next.current = n;
       setSheet({ kind: 'signin' });

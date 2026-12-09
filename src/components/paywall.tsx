@@ -63,7 +63,7 @@ export function Paywall() {
               {PlanTagline}
             </ThemedText>
             <ThemedText themeColor="textSecondary" style={styles.center}>
-              More time on the water. Ratings, forecasts, radar, tides and every safety alert stay free.
+              More time on the water. Always free: Favorable, Marginal and Unfavorable ratings, 5-day forecast, and the next 48 hours of hour-by-hour detail, best windows and bite times, plus radar and future radar, wind map, tropics, tides, reading Salt Social, and every weather and safety alert.
             </ThemedText>
           </View>
 
@@ -98,8 +98,8 @@ export function Paywall() {
               <View style={{ flex: 1, gap: 2 }}>
                 <ThemedText type="smallBold">Test as a free user</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Testing only, until sales open. Turn on to see the app the way free users will: 5-day forecast, 72-hour best
-                  times, Favorable alerts for 1 favorite.
+                  Testing only, until sales open. Turn on to see the app the way free users will: 5-day forecast, hour by hour
+                  to 48 hours, no 0-100 score, 48 hours of best windows and bite times, Favorable alerts for 1 favorite, read-only Salt Social.
                 </ThemedText>
               </View>
               <Switch
@@ -195,11 +195,11 @@ export function Paywall() {
 }
 
 /** A tappable "more with Saltcast Local" line under a free-limited list; opens the plan page. */
-export function UnlockRow({ text }: { text: string }) {
+export function UnlockRow({ text, onPress }: { text: string; onPress?: () => void }) {
   const { openPaywall } = usePro();
   return (
     <Pressable
-      onPress={openPaywall}
+      onPress={onPress ?? openPaywall}
       accessibilityRole="button"
       style={({ pressed }) => [styles.unlock, pressed && { opacity: 0.7 }]}>
       <Icon name="lock.fill" size={14} color={C.maybe} />

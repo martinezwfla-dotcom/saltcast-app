@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -37,7 +38,14 @@ var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){re
 var map=L.map("m",{zoomControl:true,attributionControl:true,zoomSnap:.25}).setView([27.6,-83.2],6);
 map.attributionControl.setPrefix(false);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:14,attribution:"&copy; OpenStreetMap"}).addTo(map);
-var layer=L.layerGroup().addTo(map),fitted=false;
+var layer=L.layerGroup().addTo(map),fitted=false,moved=false,allPts=[];
+// Frame all the pins. The WebView can first lay out at the wrong size (tab not shown yet), which left the map
+// centered off Florida, so re-measure first and frame again whenever the size changes, until the user moves it.
+function fit(){if(!allPts.length)return;map.invalidateSize(false);map.fitBounds(allPts,{padding:[20,20],maxZoom:9,animate:false});}
+window.refit=function(){if(!moved)fit();};
+map.on("dragstart",function(){moved=true;});
+map.on("resize",function(){if(!moved)fit();});
+window.addEventListener("resize",function(){setTimeout(window.refit,50);});
 // Names show once zoomed in far enough that they don't pile up.
 function labels(){var on=map.getZoom()>=8;layer.eachLayer(function(m){var t=m.getTooltip&&m.getTooltip();if(t){if(on)m.openTooltip();else m.closeTooltip();}});}
 map.on("zoomend",labels);
@@ -49,7 +57,8 @@ window.setPins=function(list){
   m.bindPopup("<b>"+(p.fav?"&#9733; ":"")+esc(p.name)+"</b><br><span class=r><i style='background:"+p.color+"'></i>"+esc(p.rating)+"</span><br><span class=k>"+esc(p.line)+"</span><button class=go data-go='"+esc(p.id)+"'>Open this spot</button>");
   m.bindTooltip(esc(p.name),{permanent:true,direction:"right",offset:[8,0],className:"lbl"});
   m.addTo(layer);if(p.sel)m.bringToFront();pts.push([p.lat,p.lon]);});
- if(!fitted&&pts.length){fitted=true;map.fitBounds(pts,{padding:[20,20],maxZoom:9});}
+ allPts=pts;
+ if(!fitted&&pts.length){fitted=true;fit();setTimeout(window.refit,300);}
  labels();
 };
 post({ready:true});
@@ -65,6 +74,13 @@ function MapWeb({ pins, onOpen, style }: { pins: string; onOpen: (id: string) =>
   useEffect(() => {
     if (ready) ref.current?.injectJavaScript(`window.setPins(${pins});true;`);
   }, [ready, pins]);
+
+  // Opening the tab again frames all the spots (unless the map was dragged).
+  useFocusEffect(
+    useCallback(() => {
+      if (ready) ref.current?.injectJavaScript('window.refit&&setTimeout(window.refit,100);true;');
+    }, [ready]),
+  );
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
