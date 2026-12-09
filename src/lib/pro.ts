@@ -46,7 +46,10 @@ export type PlanLimits = {
   hourlyHours: number;
   /** Days whose hour-by-hour details open (today counts as the first). */
   hourlyDays: number;
-  /** Bite times (moving-tide feeding stretches) are shown. Free sees a locked teaser. */
+  /**
+   * The full week of Bite times plus the "Fish on!" alert. Free still sees Bite times for the same 48 hours as
+   * Best windows (user, 2026-12-09); days come from bestHours.
+   */
   biteTimes: boolean;
   /** Improving and worsening condition alerts. Rain coming, lightning and warnings are always free. */
   changeAlerts: boolean;
@@ -60,7 +63,7 @@ export type PlanLimits = {
 /** Final split, user-approved 2026-12-08 (free vs Saltcast Local lists). */
 export const FreeLimits: PlanLimits = {
   forecastDays: 5,
-  bestHours: 72,
+  bestHours: 48,
   ratingAlertSpots: 1,
   hourlyHours: 48,
   hourlyDays: 2,
@@ -109,13 +112,13 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
   },
   {
     title: 'Best windows for the whole week',
-    text: 'The best windows for the next 7 days instead of 72 hours.',
+    text: 'The best windows for the next 7 days instead of 48 hours.',
     icon: 'clock.fill',
     ready: true,
   },
   {
     title: 'Bite times',
-    text: 'When fish feed on the moving tide, each day this week, with a "Fish on!" alert when the best bite starts.',
+    text: 'When fish feed on the moving tide for the whole week instead of today and tomorrow, with a "Fish on!" alert when the best bite starts.',
     icon: 'fish.fill',
     ready: true,
   },

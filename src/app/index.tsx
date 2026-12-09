@@ -54,7 +54,7 @@ export default function TodayScreen() {
   const rating = hour ? rateHour(hour, activity, spot) : undefined;
   // Surfing at a town with no surf break: no rating, a note and the closest surf spot instead.
   const noSurf = notSurfSpot(activityId, spot);
-  const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1)[0] : undefined;
+  const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1, limits.bestHours)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
 
   return (
@@ -173,7 +173,7 @@ export default function TodayScreen() {
               </Pressable>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                No good daylight window in the next 72 hours.
+                No good daylight window in the {limits.bestHours > 96 ? 'next 7 days' : `next ${limits.bestHours} hours`}.
               </ThemedText>
             )}
             {noSurf ? null : (
