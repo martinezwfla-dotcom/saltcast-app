@@ -347,16 +347,32 @@ export function ComposeBody({
   }, [limited]);
   const left = limited && used !== null ? Math.max(0, limits.socialPostsPerWeek - used) : null;
 
+  // One "Add photo or video" button (user 2026-12-09): up to 4 photos OR 1 video, from one picker. Videos are
+  // exported as 720p H.264 by iOS; the server keeps the first 30 s and shrinks them again after the check.
   const pick = async () => {
     setErr(null);
     const r = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: photos.length ? ['images'] : ['images', 'videos'],
       allowsMultipleSelection: true,
       selectionLimit: MaxPhotos - photos.length,
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
       quality: 1,
       exif: false,
     });
-    if (r.canceled) return;
+    if (r.canceled || !r.assets?.length) return;
+    const vids = r.assets.filter((a) => a.type === 'video');
+    if (vids.length) {
+      if (r.assets.length > 1 || photos.length) {
+        return setErr(`A post can have up to ${MaxPhotos} photos or 1 video. Pick just the video, or just photos.`);
+      }
+      const a = vids[0];
+      const seconds = (a.duration ?? 0) / 1000;
+      if (a.fileSize && a.fileSize > MaxVideoBytes) {
+        return setErr(`That video is ${Math.round(a.fileSize / 1048576)} MB. Videos can be 50 MB at most. Trim it in Photos and try again.`);
+      }
+      setVideo({ uri: a.uri, mime: a.mimeType, seconds, mb: a.fileSize ? Math.max(1, Math.round(a.fileSize / 1048576)) : 0 });
+      return;
+    }
     setStep('Getting photos ready…');
     try {
       const out: typeof photos = [];
@@ -366,26 +382,6 @@ export function ComposeBody({
       setErr("Couldn't open that photo. Try another one.");
     }
     setStep(null);
-  };
-
-  // One short clip (2026-12-09). The iOS picker lets them trim to 30 s and exports 720p H.264, so most clips are
-  // 10-35 MB here; the server shrinks them again after the check.
-  const pickVideo = async () => {
-    setErr(null);
-    const r = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['videos'],
-      allowsEditing: true,
-      videoMaxDuration: MaxVideoSeconds,
-      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
-      quality: 1,
-    });
-    if (r.canceled || !r.assets?.[0]) return;
-    const a = r.assets[0];
-    const seconds = (a.duration ?? 0) / 1000;
-    if (a.fileSize && a.fileSize > MaxVideoBytes) {
-      return setErr(`That video is ${Math.round(a.fileSize / 1048576)} MB. Videos can be 50 MB at most. Trim it shorter and try again.`);
-    }
-    setVideo({ uri: a.uri, mime: a.mimeType, seconds, mb: a.fileSize ? Math.max(1, Math.round(a.fileSize / 1048576)) : 0 });
   };
 
   const post = async () => {
@@ -480,6 +476,11 @@ export function ComposeBody({
           </Pressable>
         </View>
       ) : null}
+      {video && video.seconds > MaxVideoSeconds + 1 ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
+          {`This video is ${Math.round(video.seconds)} seconds. Only the first ${MaxVideoSeconds} seconds will be posted.`}
+        </ThemedText>
+      ) : null}
       <View style={[st.thumbs, video ? { display: 'none' } : null]}>
         {photos.map((ph, i) => (
           <View key={ph.uri} style={st.thumbWrap}>
@@ -495,18 +496,15 @@ export function ComposeBody({
           </View>
         ))}
         {photos.length < MaxPhotos ? (
-          <Pressable onPress={pick} disabled={busy} style={st.addPhoto} accessibilityRole="button" accessibilityLabel="Add photos">
+          <Pressable
+            onPress={pick}
+            disabled={busy}
+            style={[st.addPhoto, !photos.length && { width: 130 }]}
+            accessibilityRole="button"
+            accessibilityLabel={photos.length ? 'Add photos' : 'Add photo or video'}>
             <Icon name="photo.badge.plus" size={26} />
-            <ThemedText type="smallBold" themeColor="accent">
-              Add photos
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        {!photos.length ? (
-          <Pressable onPress={pickVideo} disabled={busy} style={st.addPhoto} accessibilityRole="button" accessibilityLabel="Add a video">
-            <Icon name="video.badge.plus" size={26} />
-            <ThemedText type="smallBold" themeColor="accent">
-              Add video
+            <ThemedText type="smallBold" themeColor="accent" style={{ textAlign: 'center' }}>
+              {photos.length ? 'Add photos' : 'Add photo or video'}
             </ThemedText>
           </Pressable>
         ) : null}
