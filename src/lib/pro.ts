@@ -42,7 +42,7 @@ export type PlanLimits = {
   bestHours: number;
   /** Favorites that get rating alerts (Favorable, improving, worsening). Every favorite still gets warnings. */
   ratingAlertSpots: number;
-  /** Hours of hour-by-hour detail (Today strip, charts, day details). */
+  /** Hours on the Today hour strip and charts (free 48, Saltcast Local 7 days, user 2026-12-09). */
   hourlyHours: number;
   /** Days whose hour-by-hour details open (today counts as the first). */
   hourlyDays: number;
@@ -74,7 +74,7 @@ export const LocalLimits: PlanLimits = {
   forecastDays: 14,
   bestHours: 7 * 24,
   ratingAlertSpots: Infinity,
-  hourlyHours: 72,
+  hourlyHours: 7 * 24,
   hourlyDays: 14,
   biteTimes: true,
   score: true,
@@ -103,7 +103,7 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
   },
   {
     title: '14-day forecast, hour by hour',
-    text: 'Two weeks ahead instead of 5 days, with ratings for days 6 to 14 and hour-by-hour detail past 48 hours. Days 11 to 14 are an outlook for wind and rain.',
+    text: 'Two weeks ahead instead of 5 days, with ratings for days 6 to 14, and hour by hour with wind and seas charts for the next 7 days. Days 11 to 14 are an outlook for wind and rain.',
     icon: 'calendar',
     ready: true,
   },

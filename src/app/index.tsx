@@ -220,7 +220,7 @@ export default function TodayScreen() {
 
           {noSurf ? null : (
           <>
-          <ThemedText type="smallBold">Next {limits.hourlyHours} hours</ThemedText>
+          <ThemedText type="smallBold">{limits.hourlyHours > 96 ? `Next ${Math.round(limits.hourlyHours / 24)} days, hour by hour` : `Next ${limits.hourlyHours} hours`}</ThemedText>
           <HourlyStrip
             hours={forecast.hours.slice(index, index + limits.hourlyHours)}
             activity={activity}
@@ -231,7 +231,7 @@ export default function TodayScreen() {
             selected={sel}
             onSelect={setSel}
           />
-          {isPro ? null : <UnlockRow text={`Hour by hour past ${FreeLimits.hourlyHours} hours with ${PlanName}`} />}
+          {isPro ? null : <UnlockRow text={`Hour by hour for ${Math.round(LocalLimits.hourlyHours / 24)} days with ${PlanName}`} />}
           </>
           )}
 
