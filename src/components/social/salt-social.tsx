@@ -25,7 +25,7 @@ import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
 import { useSocial } from '@/state/social';
 
-import { Avatar, Btn, Chip, ErrorText, FitPhoto, Sheet, TownInput } from './bits';
+import { Avatar, Btn, Chip, ErrorText, FitPhoto, Sheet, VideoPoster, TownInput } from './bits';
 import { ComposeBody, PostBody, ProfileBody, ReportsBody, SignInBody, Tag } from './sheets';
 
 const C = Colors.dark;
@@ -387,6 +387,11 @@ function PostCard({ p, onPress }: { p: Post; onPress: () => void }) {
               </ThemedText>
             </View>
           ) : null}
+        </View>
+      ) : null}
+      {p.video ? (
+        <View style={{ marginTop: Spacing.two }}>
+          <VideoPoster path={p.video} />
         </View>
       ) : null}
       <View style={s.foot}>

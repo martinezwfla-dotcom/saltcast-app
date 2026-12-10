@@ -1,11 +1,13 @@
+import { useEvent } from 'expo';
 import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { loadTowns, matchTowns } from '@/lib/social';
+import { loadTowns, matchTowns, posterUrl, videoUrl } from '@/lib/social';
 
 const C = Colors.dark;
 
@@ -32,6 +34,63 @@ export function FitPhoto({ uri, radius = 10 }: { uri: string; radius?: number })
     />
   );
 }
+
+/** A post video's still with a play badge (feed cards; tapping the card opens the post, where it plays). */
+export function VideoPoster({ path, radius = 10 }: { path: string; radius?: number }) {
+  return (
+    <View>
+      <FitPhoto uri={posterUrl(path)} radius={radius} />
+      <View style={vs.badge} pointerEvents="none">
+        <Icon name="play.fill" size={22} color="#fff" />
+      </View>
+    </View>
+  );
+}
+
+/** A post video that plays in place (sound on, native controls, full screen allowed). Shown whole, like photos. */
+export function PostVideo({ path, radius = 12 }: { path: string; radius?: number }) {
+  const [ratio, setRatio] = useState(9 / 16);
+  const player = useVideoPlayer(videoUrl(path), (p) => {
+    p.loop = false;
+  });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  const r = Math.max(0.56, Math.min(2, ratio));
+  return (
+    <View
+      style={{ width: '100%', aspectRatio: r, borderRadius: radius, overflow: 'hidden', backgroundColor: '#000' }}
+      accessibilityLabel="Video">
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+      {/* The still stays mounted (it also gives the box its shape) and fades out once the clip can play. */}
+      <Image
+        source={{ uri: posterUrl(path) }}
+        style={[StyleSheet.absoluteFill, { opacity: status === 'readyToPlay' ? 0 : 1 }]}
+        contentFit="contain"
+        pointerEvents="none"
+        onLoad={(e) => {
+          if (e.source.width && e.source.height) setRatio(e.source.width / e.source.height);
+        }}
+      />
+      {status === 'loading' ? <ActivityIndicator color="#fff" style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}
+    </View>
+  );
+}
+
+const vs = StyleSheet.create({
+  badge: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    width: 56,
+    height: 56,
+    marginLeft: -28,
+    marginTop: -28,
+    borderRadius: 28,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: 3,
+  },
+});
 
 /** Round initial (or photo later) for a person. */
 export function Avatar({ name, size = 32 }: { name?: string | null; size?: number }) {
