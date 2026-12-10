@@ -303,7 +303,7 @@ function MapSection({ spots }: { spots: Spot[] }) {
       <ThemedText type="small" themeColor="textSecondary">
         {failed
           ? "Couldn't load the ratings right now. The pins still open each spot."
-          : `Colors show where ${activity.name.toLowerCase()} is Favorable, Marginal or Unfavorable right now. Pick another activity above to switch. Tap a pin, then Open this spot.`}
+          : `Colors show where ${activity.name.toLowerCase()} is Favorable, Marginal or Unfavorable right now. Pick another activity above to switch. Tap a pin to open that spot.`}
       </ThemedText>
     </View>
   );
