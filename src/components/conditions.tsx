@@ -17,6 +17,9 @@ import type { Forecast, HourForecast, TideEvent, Water } from '@/lib/forecast';
 import { clock, compass, dayLabel, height, hourSky, hourSymbol, temperature, weatherSymbol, weatherText, windSpeed, type Units } from '@/lib/format';
 import { rateHour, VerdictLabel, windRelation } from '@/lib/verdict';
 import { explainDays } from '@/lib/why';
+import type { Yesterday } from '@/lib/local-insights';
+import { windState, WindStateLabel } from '@/lib/surf';
+import { WindStateColor } from '@/components/local-extras';
 
 const C = Colors.dark;
 
@@ -68,12 +71,20 @@ function WindArrow({ deg, size }: { deg: number; size: number }) {
   );
 }
 
-function MoonStat({ time }: { time: number }) {
+function MoonStat({ time, onCalendar }: { time: number; onCalendar?: () => void }) {
   const m = moonInfo(time);
-  return <Stat icon={m.symbol} label="Moon" value={`${m.pct}% lit`} detail={`${m.name}. ${m.next}`} />;
+  return (
+    <Stat
+      icon={m.symbol}
+      label="Moon"
+      value={`${m.pct}% lit`}
+      detail={`${m.name}. ${m.next}`}
+      action={onCalendar ? { label: 'Moon calendar', onPress: onCalendar } : undefined}
+    />
+  );
 }
 
-export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot: Spot; units: Units }) {
+export function ConditionsGrid({ hour, spot, units, onMoonCalendar }: { hour: HourForecast; spot: Spot; units: Units; onMoonCalendar?: () => void }) {
   const relation = hour.windDir != null ? windRelation(hour.windDir, spot.facing) : null;
   return (
     <TwoColumnGrid>
@@ -106,7 +117,7 @@ export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot
         value={temperature(hour.airTemp, units)}
         detail={`${hourSky(hour) || weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
       />
-      <MoonStat time={hour.time} />
+      <MoonStat time={hour.time} onCalendar={onMoonCalendar} />
     </TwoColumnGrid>
   );
 }
@@ -241,6 +252,17 @@ export function HourlyStrip({
                 {compass(h.windDir)}
               </ThemedText>
             </View>
+            {/* Saltcast Local surfing: wind state for the hour, green offshore to grey onshore. */}
+            {showScore && activity.id === 'surfing' ? (() => {
+              const st = windState(h.wind, h.windDir, spot.facing);
+              return st ? (
+                <View style={[styles.state, { backgroundColor: WindStateColor[st] }]}>
+                  <ThemedText type="small" numberOfLines={1} style={styles.stateText}>
+                    {WindStateLabel[st]}
+                  </ThemedText>
+                </View>
+              ) : null;
+            })() : null}
             <ThemedText type="small" themeColor="textSecondary">
               {height(h.waveHeight, units)}
             </ThemedText>
@@ -269,6 +291,9 @@ export function DailyForecast({
   activityInfo,
   hourlyDays = Infinity,
   onLocked,
+  open: openProp,
+  onOpen,
+  yesterday,
 }: {
   days: DaySummary[];
   units: Units;
@@ -283,10 +308,16 @@ export function DailyForecast({
   /** Days (from today) whose hour-by-hour details open; later ones show a lock and call onLocked (free plan). */
   hourlyDays?: number;
   onLocked?: () => void;
+  /** Optional: the open day, controlled from outside (the moon calendar opens a day). */
+  open?: number | null;
+  onOpen?: (i: number | null) => void;
+  yesterday?: Yesterday | null;
 }) {
   const whys = explainDays(days, activity, units, water, utcOffset, now);
   const { limits, openPaywall } = usePro();
-  const [open, setOpen] = useState<number | null>(null);
+  const [ownOpen, setOwnOpen] = useState<number | null>(null);
+  const open = openProp !== undefined ? openProp : ownOpen;
+  const setOpen = onOpen ?? setOwnOpen;
   const tappable = !!(forecast && spot && activityInfo);
   // Outlook days (11 to 14) have no rating, so no hour-by-hour details; they're always at the end.
   const firstOutlook = days.findIndex((d) => d.outlook);
@@ -408,6 +439,7 @@ export function DailyForecast({
           now={now}
           onChange={setOpen}
           onClose={() => setOpen(null)}
+          yesterday={yesterday}
         />
       ) : null}
     </Card>
@@ -437,6 +469,8 @@ const styles = StyleSheet.create({
   },
   hourOn: { borderColor: C.accent, backgroundColor: C.backgroundSelected },
   dot: { width: 12, height: 12, borderRadius: 6 },
+  state: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, maxWidth: HourCell - 12 },
+  stateText: { color: '#0B1F26', fontSize: 10, lineHeight: 14, fontWeight: 700 },
   rain: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   daily: { paddingVertical: Spacing.one, gap: 0 },
   dayBlock: { paddingVertical: 10, gap: 6 },

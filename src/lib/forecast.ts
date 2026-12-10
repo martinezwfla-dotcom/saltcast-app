@@ -214,6 +214,30 @@ async function fetchStationTides(stationId: string): Promise<TideEvent[]> {
   }));
 }
 
+/**
+ * NOAA high and low tides for one local day (dayStart = local midnight), any date in the next year: NOAA
+ * predictions are published well ahead. Used by the Saltcast Local moon calendar for days past the forecast.
+ */
+export async function fetchDayTides(stationId: string, dayStart: number): Promise<TideEvent[]> {
+  const params = new URLSearchParams({
+    product: 'predictions',
+    station: stationId,
+    datum: 'MLLW',
+    units: 'english',
+    time_zone: 'gmt',
+    interval: 'hilo',
+    format: 'json',
+    begin_date: yyyymmdd(new Date(dayStart - 6 * 3600 * 1000)),
+    range: '60',
+    application: 'saltcast',
+  });
+  const data = await getJson<NoaaResponse>(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?${params}`);
+  if (!data.predictions) throw new Error(data.error?.message ?? 'No tide data');
+  return data.predictions
+    .map((p): TideEvent => ({ time: Date.parse(`${p.t.replace(' ', 'T')}:00Z`), height: Number(p.v), type: p.type === 'H' ? 'high' : 'low' }))
+    .filter((t) => t.time >= dayStart && t.time < dayStart + 86400000);
+}
+
 /** NOAA tide prediction stations in and around Florida, [id, name, lat, lon]; the website refreshes this list from NOAA on every deploy. */
 type StationRow = [string, string, number, number];
 let stationList: Promise<StationRow[]> | undefined;

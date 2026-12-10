@@ -22,9 +22,12 @@ import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
 import { findBestWindows } from '@/lib/best-times';
 import { summarizeDays } from '@/lib/daily';
-import { nowLine } from '@/lib/why';
+import { nowLine, skyNow } from '@/lib/why';
+import { HourDetailCard, LocalPitch, SwellStrip } from '@/components/local-extras';
+import { MoonCalendar } from '@/components/moon-calendar';
+import { nextFavorable, useYesterday } from '@/lib/local-insights';
 import { currentHourIndex, waterFor, WaterLabels } from '@/lib/forecast';
-import { clock, compass, height, timeRange, windSpeed } from '@/lib/format';
+import { clock, compass, dayLabel, height, temperature, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
@@ -46,6 +49,10 @@ export default function TodayScreen() {
   const baseSpot = getSpot(spotId);
   // The hour picked on the hour strip or the charts; both stay in step.
   const [sel, setSel] = useState(0);
+  // Saltcast Local: tapping an hour on the strip also opens its detail card.
+  const [hourCard, setHourCard] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
+  const [dayOpen, setDayOpen] = useState<number | null>(null);
   const { forecast, loading, error, refresh, offline } = useForecast(spotId, water);
   const now = useNow();
   const { spot, now: tropical } = useTropical(baseSpot, now);
@@ -57,7 +64,13 @@ export default function TodayScreen() {
   const noSurf = notSurfSpot(activityId, spot);
   const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1, limits.bestHours)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
-
+  const yesterday = useYesterday(spot, water, forecast, index, activity, days);
+  // Saltcast Local: when it's next Favorable (or how long it stays Favorable).
+  const nextFav = forecast && limits.score && !noSurf ? nextFavorable(forecast, activity, spot, index, limits.bestHours) : null;
+  // Free surfing: the conditions line is weather and wind only; the surf read is a Saltcast Local feature (user, 2026-12-10).
+  const freeSurfLine = hour
+    ? [skyNow(hour), `wind ${windSpeed(hour.wind, units)}${hour.windDir != null ? ` ${compass(hour.windDir)}` : ''}`].filter(Boolean).join(', ')
+    : '';
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={Colors.dark.accent} />}>
       <View style={styles.header}>
@@ -149,7 +162,9 @@ export default function TodayScreen() {
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />
-              <ThemedText style={{ flexShrink: 1 }}>{nowLine(hour, rating.reasons)}</ThemedText>
+              <ThemedText style={{ flexShrink: 1 }}>
+                {activityId === 'surfing' && !limits.score ? `${freeSurfLine.charAt(0).toUpperCase()}${freeSurfLine.slice(1)}.` : nowLine(hour, rating.reasons)}
+              </ThemedText>
             </View>
             )}
             {!noSurf && rating.warning ? (
@@ -163,6 +178,34 @@ export default function TodayScreen() {
                   TODAY
                 </ThemedText>
                 <TrendText steps={days[0].trend} utcOffset={forecast.utcOffset} />
+              </View>
+            ) : null}
+            {nextFav ? (
+              <View style={styles.nextBest}>
+                <Icon name="sparkles" size={14} color={Colors.dark.go} />
+                <ThemedText type="smallBold" style={{ color: Colors.dark.go }}>
+                  {nextFav.now
+                    ? `Favorable now until ${clock(nextFav.until!, forecast.utcOffset)}`
+                    : `Next Favorable: ${dayLabel(nextFav.time, forecast.utcOffset, now)} ${clock(nextFav.time, forecast.utcOffset)}`}
+                </ThemedText>
+              </View>
+            ) : limits.score && !noSurf ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                No Favorable daylight hours in the next 7 days.
+              </ThemedText>
+            ) : null}
+            {/* Saltcast Local: sea temperature and how much it moved since yesterday. */}
+            {limits.score && hour.waterTemp != null && water !== 'inshore' ? (
+              <View style={styles.nextBest}>
+                <Icon name="thermometer.medium" size={14} />
+                <ThemedText type="small">
+                  Water {temperature(hour.waterTemp, units)}
+                  {yesterday?.waterChange != null
+                    ? Math.abs(yesterday.waterChange) < 0.5
+                      ? ', same as yesterday'
+                      : `, ${yesterday.waterChange > 0 ? 'up' : 'down'} ${Math.round(Math.abs(yesterday.waterChange) * (units === 'metric' ? 5 / 9 : 1))}° since yesterday`
+                    : ''}
+                </ThemedText>
               </View>
             ) : null}
             {offline ? (
@@ -221,7 +264,7 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
-          <ConditionsGrid hour={hour} spot={spot} units={units} />
+          <ConditionsGrid hour={hour} spot={spot} units={units} onMoonCalendar={limits.score ? () => setCalOpen(true) : openPaywall} />
           <BuoyCard spot={spot} water={water} units={units} />
           <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
 
@@ -236,8 +279,26 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             now={now}
             selected={sel}
-            onSelect={setSel}
+            onSelect={(i) => {
+              setSel(i);
+              setHourCard(true);
+            }}
           />
+          {limits.score && hourCard && forecast.hours[index + sel] ? (
+            <HourDetailCard
+              hour={forecast.hours[index + sel]}
+              activity={activity}
+              spot={spot}
+              tides={forecast.tides}
+              units={units}
+              utcOffset={forecast.utcOffset}
+              now={now}
+              onClose={() => setHourCard(false)}
+            />
+          ) : null}
+          {limits.score && activityId === 'surfing' ? (
+            <SwellStrip forecast={forecast} from={index} hoursAhead={limits.hourlyHours} spot={spot} units={units} now={now} />
+          ) : null}
           {isPro ? null : <UnlockRow text={`See ${Math.round(LocalLimits.hourlyHours / 24)} days hour by hour with ${PlanName}`} />}
           </>
           )}
@@ -273,16 +334,37 @@ export default function TodayScreen() {
             activityInfo={activity}
             hourlyDays={limits.hourlyDays}
             onLocked={openPaywall}
+            open={dayOpen}
+            onOpen={setDayOpen}
+            yesterday={limits.score ? yesterday : null}
           />
           {days.some((d) => d.outlook) ? (
             <ThemedText type="small" themeColor="textSecondary">
               Outlook days are too far out to rate. They show the wind, rain and temperature trend.
             </ThemedText>
           ) : null}
-          {isPro ? null : <UnlockRow text={`See days ${FreeLimits.forecastDays + 1} to ${LocalLimits.forecastDays} with ${PlanName}`} />}
+          {isPro ? null : (
+            <LocalPitch
+              lockedDays={Array.from({ length: LocalLimits.forecastDays - FreeLimits.forecastDays }, (_, k) => (days[days.length - 1]?.time ?? now) + (k + 1) * 86400000)}
+              utcOffset={forecast.utcOffset}
+              now={now}
+            />
+          )}
           </>
           )}
 
+          {limits.score ? (
+            <MoonCalendar
+              visible={calOpen}
+              onClose={() => setCalOpen(false)}
+              spot={spot}
+              forecast={forecast}
+              days={days}
+              units={units}
+              now={now}
+              onOpenDay={setDayOpen}
+            />
+          ) : null}
           <ThemedText type="small" themeColor="textSecondary" style={styles.updated}>
             Updated {clock(forecast.fetchedAt, forecast.utcOffset)}. Data from Open-Meteo and NOAA.
           </ThemedText>

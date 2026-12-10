@@ -22,6 +22,9 @@ export const PlanTagline = 'Saltcast Florida. Plan like a local.';
 /** Short tag on locked features. */
 export const PlanBadge = 'LOCAL';
 
+/** Planned prices (plan doc, 2026-12-04), shown until the App Store's own prices load. */
+export const PlanPrices = { month: 4.99, year: 29.99 };
+
 /** Before sales open: true = everyone gets the Pro features as a free preview; false = they're locked. */
 export const PreviewUntilLaunch = true;
 

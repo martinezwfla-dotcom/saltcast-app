@@ -7,6 +7,8 @@ import type { Spot } from '@/data/spots';
 import type { HourForecast, TideEvent } from '@/lib/forecast';
 import { PlanName } from '@/lib/pro';
 import { surfQuality } from '@/lib/verdict';
+import { surfReadFor } from '@/lib/local-insights';
+import { WindStateChip } from '@/components/local-extras';
 
 const C = Colors.dark;
 
@@ -46,14 +48,30 @@ export function SurfQualityLine({
         </ThemedText>
       </Pressable>
     );
+  // Saltcast Local surf read in surfer lingo (user, 2026-12-10): size, surface, wind, sets, plus wind state and energy.
+  const read = surfReadFor(hour, spot, tides);
   return (
-    <View style={styles.row} accessibilityLabel={`Wave quality. ${q.blurb}`}>
+    <View style={styles.row} accessibilityLabel={`Wave quality. ${q.blurb.split(' · ')[0]}, ${q.grade}. ${read?.line ?? ''}`}>
       <Icon name="water.waves" size={16} />
-      <ThemedText type="small" style={styles.text}>
-        <ThemedText type="smallBold">{q.blurb.split(' · ')[0]}</ThemedText>
-        {` · ${q.blurb.split(' · ').slice(1).join(' · ')}`}
-        {tideWord(tides, hour.time)}
-      </ThemedText>
+      <View style={[styles.text, { gap: 4 }]}>
+        <ThemedText type="small">
+          <ThemedText type="smallBold">
+            {q.blurb.split(' · ')[0]} · {q.grade}
+          </ThemedText>
+          {read ? `: ${read.line}.` : ` · ${q.blurb.split(' · ').slice(1).join(' · ')}`}
+          {tideWord(tides, hour.time)}
+        </ThemedText>
+        {read?.state || read?.energy ? (
+          <View style={styles.chips}>
+            {read.state ? <WindStateChip state={read.state} /> : null}
+            {read.energy ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Energy {read.energy.kj} kJ, {read.energy.word}
+              </ThemedText>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -83,4 +101,5 @@ export function LocalTeaser({ activityId, onPress }: { activityId: string; onPre
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   text: { flexShrink: 1 },
+  chips: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
