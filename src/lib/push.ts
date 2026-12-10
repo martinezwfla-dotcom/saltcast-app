@@ -55,6 +55,8 @@ export type Here = { name: string; lat: number; lon: number };
  * (free plan: 1, Saltcast Local: all). Safety warnings and lightning go to every spot either way.
  * `fav`: activities for Favorable alerts ("Lines in!", "Surf's up!") on those rating spots, or null when they're off.
  * With weather change alerts off (`enabled` false) the spots are still sent for Favorable alerts alone.
+ * `plan`: Saltcast Local's Best window planner, a push each morning around 6 AM naming the best window this week at
+ * the favorites (server: functions/planner.mjs). The favorites are sent for it even with every other alert off.
  */
 export async function syncChangeAlerts(
   enabled: boolean,
@@ -66,13 +68,14 @@ export async function syncChangeAlerts(
   ratingSpots = Infinity,
   changes = true,
   fav: string[] | null = null,
+  plan = false,
 ) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
   const favOn = !!fav && fav.length > 0;
   type Entry = { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean; go?: boolean };
-  const list: Entry[] = enabled || favOn
+  const list: Entry[] = enabled || favOn || plan
     ? spots.slice(0, 29).map((s, i) => ({
         name: s.name,
         lat: s.lat,
@@ -86,7 +89,7 @@ export async function syncChangeAlerts(
   if (here) list.push({ ...here, here: true });
   // voice false: the server sends these with the normal iPhone sound instead of the spoken clips.
   // fav is always sent (empty when off), so the server takes Favorable alerts from it, not from the mode.
-  const body = { kind: 'expo', token, spots: list, act, fav: favOn ? fav : [], ...(voice ? {} : { voice: false }) };
+  const body = { kind: 'expo', token, spots: list, act, fav: favOn ? fav : [], ...(plan ? { plan: true } : {}), ...(voice ? {} : { voice: false }) };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

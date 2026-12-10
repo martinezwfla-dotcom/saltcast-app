@@ -23,6 +23,7 @@ export function AlertSettings() {
     <View style={{ gap: Spacing.three }}>
       <LocalAlerts />
       <GoAlerts />
+      <PlannerAlerts />
       <ChangeAlerts />
       <VoiceAlerts />
     </View>
@@ -104,6 +105,66 @@ function GoAlerts() {
             <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
           ) : null}
         </>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * Best window planner (Saltcast Local): a push each morning around 6 AM with the best window this week at the
+ * favorites, for the chosen activity. Sent by the server; on by default for members. Tapping it opens Best windows.
+ */
+function PlannerAlerts() {
+  const { plannerAlerts, setPlannerAlerts, favorites, activityId } = useSettings();
+  const { isPro, openPaywall } = usePro();
+  const [denied, setDenied] = useState(false);
+  const on = plannerAlerts && isPro;
+  const act = Activities.find((a) => a.id === activityId)?.name ?? 'your activity';
+
+  async function toggle(v: boolean) {
+    if (!isPro) return openPaywall();
+    if (v) {
+      const ok = await requestAlertPermission();
+      setDenied(!ok);
+      if (!ok) return;
+    }
+    setPlannerAlerts(v);
+  }
+
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <View style={styles.row}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <ThemedText type="smallBold">Best window planner</ThemedText>
+            <ProBadge />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            {!isPro
+              ? `With ${PlanName}, every morning around 6 AM: the best window this week at your favorite spots.`
+              : on
+                ? `Every morning around 6 AM: the best window this week at your favorite spots for ${act}, like "Best this week: Sat 7-11 AM, Favorable at Clearwater". Tap it to see the whole week.`
+                : 'Off. No morning summary.'}
+          </ThemedText>
+        </View>
+        <Switch
+          value={on}
+          onValueChange={toggle}
+          trackColor={{ true: C.accent, false: C.backgroundElement }}
+          accessibilityLabel="Best window planner"
+        />
+      </View>
+      {denied ? (
+        <Pressable onPress={() => Linking.openSettings()}>
+          <ThemedText type="small" themeColor="accent">
+            Notifications are off for Saltcast. Tap to turn them on in Settings.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {on && !favorites.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          On the Spots tab, tap the star on a spot to add it to your favorites. The planner looks at your favorites.
+        </ThemedText>
       ) : null}
     </Card>
   );

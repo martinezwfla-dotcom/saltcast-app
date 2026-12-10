@@ -144,15 +144,15 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     ready: true,
   },
   {
+    title: 'Best window planner',
+    text: 'Every morning around 6 AM, the best window this week at your favorite spots, like "Best this week: Sat 7-11 AM, Favorable at Clearwater". Tap it to see the whole week.',
+    icon: 'calendar.badge.clock',
+    ready: true,
+  },
+  {
     title: 'Your own wind and wave alerts',
     text: 'Set your own wind, seas and tide limits for each spot.',
     icon: 'bell.badge.fill',
-    ready: false,
-  },
-  {
-    title: 'Best window planner',
-    text: 'The best hours this week at your spots, sent as a morning summary.',
-    icon: 'calendar.badge.clock',
     ready: false,
   },
   {
