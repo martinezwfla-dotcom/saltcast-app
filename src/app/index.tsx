@@ -29,7 +29,7 @@ import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
-import { SurfQualityLine } from '@/components/surf-quality';
+import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -145,6 +145,7 @@ export default function TodayScreen() {
             {activityId === 'surfing' && !noSurf ? (
               <SurfQualityLine hour={hour} spot={spot} tides={forecast.tides} unlocked={limits.score} onLocked={openPaywall} />
             ) : null}
+            {activityId !== 'surfing' && !limits.score ? <LocalTeaser activityId={activityId} onPress={openPaywall} /> : null}
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />
@@ -200,7 +201,8 @@ export default function TodayScreen() {
               </ThemedText>
             </Pressable>
             )}
-            {isPro ? null : (
+            {/* 2026-12-09 user: no second lock; the plan row shows only where no activity teaser does (non-surf spot on Surfing). */}
+            {isPro || !(activityId === 'surfing' && noSurf) ? null : (
               <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
                 <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
                 <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
