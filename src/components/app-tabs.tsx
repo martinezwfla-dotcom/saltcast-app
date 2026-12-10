@@ -17,7 +17,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="best-times">
-        <NativeTabs.Trigger.Label>Best Times</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Best Windows</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="clock" />
       </NativeTabs.Trigger>
 
@@ -27,12 +27,12 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="radar">
-        <NativeTabs.Trigger.Label>Radar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Weather</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="cloud.bolt.rain" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="dock-talk">
-        <NativeTabs.Trigger.Label>Dock Talk</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Salt Social</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>

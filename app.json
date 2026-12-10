@@ -2,7 +2,7 @@
   "expo": {
     "name": "Saltcast",
     "slug": "saltcast-florida",
-    "version": "1.0.1",
+    "version": "1.3.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "saltcast",
@@ -42,9 +42,35 @@
       "expo-web-browser",
       "expo-background-task",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Saltcast uses your location to show the forecast nearest you and, if notifications are on, to send rain, lightning and storm alerts where you are. It is never used to track you."
+        }
+      ],
+      [
         "expo-notifications",
         {
-          "color": "#0E2A33"
+          "color": "#0E2A33",
+          "sounds": [
+            "./assets/sounds/fav-fishing.wav",
+            "./assets/sounds/fish-on.wav",
+            "./assets/sounds/fav-boating.wav",
+            "./assets/sounds/fav-diving.wav",
+            "./assets/sounds/fav-paddle.wav",
+            "./assets/sounds/fav-surf.wav",
+            "./assets/sounds/fav-sail.wav",
+            "./assets/sounds/worse-boating.wav",
+            "./assets/sounds/wx-change.wav",
+            "./assets/sounds/wx-warning.wav"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Saltcast lets you pick photos to post in Salt Social or send in for Share Your Saltcast Pics. Only the photos you choose are sent.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

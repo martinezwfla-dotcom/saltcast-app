@@ -1,3 +1,5 @@
+import { isWetHour, rainHint, skyLevel, type HourForecast } from '@/lib/forecast';
+
 export type Units = 'imperial' | 'metric';
 
 const Compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -93,4 +95,40 @@ export function weatherSymbol(code: number | null, isDay: boolean) {
   if (code <= 67) return 'cloud.rain.fill' as const;
   if (code <= 86) return 'cloud.heavyrain.fill' as const;
   return 'cloud.bolt.rain.fill' as const;
+}
+
+const DaySky = ['Sunny', 'Mostly sunny', 'Partly cloudy', 'Mostly cloudy', 'Cloudy'];
+const NightSky = ['Clear', 'Mostly clear', 'Partly cloudy', 'Mostly cloudy', 'Cloudy'];
+const ShortSky = ['', '', 'Pt. cloudy', 'M. cloudy', 'Cloudy'];
+
+/**
+ * The sky for one hour, the same everywhere (now line, hour cards, Weather card): storms, fog and rain
+ * first (the station's report when it has one), then a high rain chance, then how cloudy it looks.
+ */
+export function hourSky(h: HourForecast, short = false) {
+  const code = h.weatherCode;
+  if ((code != null && code >= 95) || h.obs?.storm) return short ? 'Storms' : 'Thunderstorms';
+  if ((code != null && code >= 45 && code <= 48) || h.obs?.fog) return 'Foggy';
+  if (h.obs?.wet) return /drizzle/i.test(h.obs.text) ? 'Drizzle' : /light/i.test(h.obs.text) ? (short ? 'Lt. rain' : 'Light rain') : 'Rain';
+  if (isWetHour(h) && code != null) return code <= 57 ? 'Drizzle' : code <= 67 ? 'Rain' : 'Showers';
+  const hint = rainHint(h);
+  if (hint) return short ? (hint === 'Rain likely' ? 'Rain likely' : 'Rain chance') : hint;
+  const level = skyLevel(h);
+  if (level == null) return short ? '--' : '';
+  if (short && ShortSky[level]) return ShortSky[level];
+  return (h.isDay ? DaySky : NightSky)[level];
+}
+
+/** The SF Symbol for one hour, matching hourSky. */
+export function hourSymbol(h: HourForecast) {
+  const code = h.weatherCode;
+  if ((code != null && code >= 95) || h.obs?.storm) return 'cloud.bolt.rain.fill' as const;
+  if ((code != null && code >= 45 && code <= 48) || h.obs?.fog) return 'cloud.fog.fill' as const;
+  if (isWetHour(h)) return 'cloud.rain.fill' as const;
+  if (rainHint(h)) return h.isDay ? ('cloud.sun.rain.fill' as const) : ('cloud.moon.rain.fill' as const);
+  const level = skyLevel(h);
+  if (level == null) return weatherSymbol(code, h.isDay);
+  if (level === 0) return h.isDay ? ('sun.max.fill' as const) : ('moon.stars.fill' as const);
+  if (level <= 2) return h.isDay ? ('cloud.sun.fill' as const) : ('cloud.moon.fill' as const);
+  return 'cloud.fill' as const;
 }
