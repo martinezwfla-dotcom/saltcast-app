@@ -57,3 +57,112 @@ export function surfJudge(i: SurfInput): SurfJudgement {
  const good=`Clean ${ft} ft ${kind}${per!=null?` at ${per} s`:""}${wtxt?`, ${wtxt.replace(/, clean faces|, smooth faces/,"")}`:""}`;
  return{st,sc,why:f,grade,blurb,good};
 }
+
+/**
+ * Saltcast Local surf read (user, 2026-12-10), the way surfers talk, built on top of surfJudge (which stays the
+ * same as the website and the alert server). Size in body words, surface and shape, wind state, set behavior
+ * and wave energy, e.g. "Waist-to-chest high, clean and peaky, light offshore, sets with long lulls".
+ * Sets are described in words only (no minutes between sets: the forecast can't measure that).
+ */
+export type WindStateKey = 'glassy' | 'off' | 'crossOff' | 'cross' | 'crossOn' | 'on';
+export const WindStateLabel: Record<WindStateKey, string> = {
+  glassy: 'Glassy',
+  off: 'Offshore',
+  crossOff: 'Cross-off',
+  cross: 'Cross',
+  crossOn: 'Cross-on',
+  on: 'Onshore',
+};
+
+/** Offshore to onshore in five steps by the angle between where the wind comes from and where the beach faces. */
+export function windState(w: number | null, wd: number | null, faces: number | null): WindStateKey | null {
+  if (w == null) return null;
+  if (w <= 3) return 'glassy';
+  if (wd == null || faces == null) return null;
+  const d = surfAng(wd, faces);
+  return d <= 35 ? 'on' : d <= 70 ? 'crossOn' : d <= 110 ? 'cross' : d <= 145 ? 'crossOff' : 'off';
+}
+
+/** Wave energy per meter of wave crest, kJ (the number surf forecasters use): about 1.96 x height(m)^2 x period(s)^2. */
+export function waveEnergy(ft: number | null, per: number | null): { kj: number; word: string } | null {
+  if (ft == null || per == null || ft <= 0) return null;
+  const m = ft / 3.28084;
+  const kj = Math.round(1.96 * m * m * per * per);
+  const word = kj < 100 ? 'weak' : kj < 300 ? 'light' : kj < 700 ? 'moderate' : kj < 1500 ? 'solid' : 'powerful';
+  return { kj, word };
+}
+
+/** Body-height words for the wave face. */
+export function sizeWords(ft: number): string {
+  return ft < 0.8 ? 'Ankle high' : ft < 1.3 ? 'Ankle-to-knee high' : ft < 1.8 ? 'Knee high' : ft < 2.3 ? 'Knee-to-waist high'
+    : ft < 2.8 ? 'Waist high' : ft < 3.3 ? 'Waist-to-chest high' : ft < 3.9 ? 'Chest high' : ft < 4.6 ? 'Shoulder high'
+    : ft < 5.8 ? 'Head high' : ft < 7.5 ? 'Overhead' : ft < 10 ? 'Well overhead' : 'Double overhead and bigger';
+}
+
+export type SurfReadInput = SurfInput & {
+  /** Wind-wave (sea) height, period and heading, to tell a clean swell from a mixed-up one. */
+  seaFt: number | null; seaPer: number | null; seaDir: number | null; swellFt: number | null;
+  /** Hours from the nearest low tide, when known. */
+  lowTideHours?: number | null;
+};
+export type SurfRead = { line: string; size: string; sets: string; state: WindStateKey | null; energy: { kj: number; word: string } | null };
+
+export function surfRead(i: SurfReadInput): SurfRead | null {
+  const size = i.size || 0;
+  if (size < 0.5) return null;
+  const j = surfJudge(i);
+  const gulf = i.faces != null && i.faces >= 170;
+  const P = gulf ? { ok: 5, min: 4, long: 8 } : { ok: 7, min: 5, long: 11 };
+  const per = i.per == null ? null : Math.round(i.per);
+  const w = i.w ?? 0;
+  const state = windState(i.w, i.wd, i.faces);
+  const sizeW = sizeWords(size);
+  const sa = i.sd != null && i.faces != null ? surfAng(i.sd, i.faces) : null;
+
+  const mushy = per != null && per < P.ok && size >= 1.2 && !(state === 'on' && w > 10);
+  const blown = (state === 'on' && w > 10) || ((state === 'crossOn' || state === 'cross') && w > 15);
+  const choppy = !blown && ((state === 'on' && w > 6) || (state === 'crossOn' && w > 6) || (state === 'cross' && w > 8) || (per != null && per < P.min));
+  const surface = blown ? '' : state === 'glassy' ? 'glassy' : choppy ? 'choppy' : state === 'off' || state === 'crossOff' || w <= 8 ? 'clean' : 'a little textured';
+
+  // Shape: crossed-up swells make peaks; a long straight-in swell walls up, and closes out on a low tide.
+  // Wave height is the whole sea state; the wind-sea part is what's left after the swell.
+  const seaFt = i.seaFt ?? 0;
+  const swellFt = i.swellFt ?? 0;
+  const windSea = Math.sqrt(Math.max(0, seaFt * seaFt - swellFt * swellFt));
+  const crossed = i.seaDir != null && i.sd != null && surfAng(i.seaDir, i.sd) >= 35 && windSea >= 1;
+  let shape = '';
+  let joiner = 'and';
+  if (size >= 3.5 && sa != null && sa <= 20 && i.lowTideHours != null && i.lowTideHours <= 1.5) {
+    shape = 'closing out on the low tide';
+    joiner = 'but';
+  } else if (per != null && per >= P.long && sa != null && sa <= 15 && size >= 3) {
+    shape = 'walling up on the sets';
+  } else if (blown || choppy) {
+    shape = '';
+  } else if (crossed || (sa != null && sa > 20 && sa <= 60)) {
+    shape = 'peaky';
+  } else if (!surface && !mushy && j.grade === 'Good') {
+    shape = 'fun';
+  }
+
+  const lightW = w <= 6 && !blown && !choppy;
+  const windW = state === 'glassy' ? '' : lightW ? (state === 'off' || state === 'crossOff' ? 'light offshore' : state === 'cross' ? 'light cross-shore' : 'light onshore') : state === 'off' ? (w > 18 ? 'strong offshore' : w > 12 ? 'offshore and groomed' : 'light offshore')
+    : state === 'crossOff' ? 'cross-offshore' : state === 'cross' ? 'cross-shore texture'
+    : state === 'crossOn' ? (blown ? 'cross-onshore and blown out' : 'cross-onshore, bumpy')
+    : state === 'on' ? (blown ? 'onshore and blown out' : 'onshore') : '';
+
+  // Sets in words: a long groundswell comes in sets with lulls; two swells mixing give the odd bigger set;
+  // short wind swell is steady with no real sets.
+  const mixed = crossed && swellFt >= 1 && windSea >= 0.5 * swellFt;
+  const sets = per == null ? 'no set read' : mixed ? 'mixed swells, bigger sets now and then'
+    : per >= P.long && swellFt >= windSea ? 'sets with long lulls'
+    : per >= P.ok ? 'sets every few waves, short lulls' : 'steady, no real sets';
+
+  let head = sizeW + (mushy ? ' and mushy' : '');
+  const look = [surface, shape].filter(Boolean);
+  const lookTxt = look.length === 2 ? `${look[0]} ${joiner} ${look[1]}` : look[0] ?? '';
+  if (lookTxt) head += `, ${lookTxt}`;
+  if (windW) head += `, ${windW}`;
+  const line = size < 1.2 ? `${sizeW}, mostly flat` : `${head}, ${sets}`;
+  return { line, size: sizeW, sets, state, energy: waveEnergy(i.swellFt && i.swellFt > 0.3 ? i.swellFt : size, i.per) };
+}

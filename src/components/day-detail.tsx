@@ -5,6 +5,9 @@ import { ThemedText } from '@/components/themed-text';
 import { dayKind, hourKind, SkyIcon } from '@/components/sky-icon';
 import { TrendText } from '@/components/trend-text';
 import { UnlockRow } from '@/components/paywall';
+import { DayPlan } from '@/components/day-plan';
+import { sunTimes } from '@/lib/astro';
+import type { Yesterday } from '@/lib/local-insights';
 import { Card, Icon, LockedScorePill, ScorePill, TwoColumnGrid, VerdictColor, VerdictPill } from '@/components/ui';
 import { usePro } from '@/state/pro';
 import { Colors, Spacing } from '@/constants/theme';
@@ -35,6 +38,7 @@ export function DayDetail({
   now,
   onChange,
   onClose,
+  yesterday,
 }: {
   index: number | null;
   days: DaySummary[];
@@ -47,6 +51,7 @@ export function DayDetail({
   now: number;
   onChange: (i: number) => void;
   onClose: () => void;
+  yesterday?: Yesterday | null;
 }) {
   const d = index != null ? days[index] : undefined;
   // Measured here, outside the Modal: inside it the safe area reads as zero on iPhone, which put the Back button
@@ -69,6 +74,7 @@ export function DayDetail({
             now={now}
             onChange={onChange}
             onClose={onClose}
+            yesterday={yesterday}
           />
         ) : null}
       </View>
@@ -89,6 +95,7 @@ function Body({
   now,
   onChange,
   onClose,
+  yesterday,
 }: {
   index: number;
   d: DaySummary;
@@ -102,6 +109,7 @@ function Body({
   now: number;
   onChange: (i: number) => void;
   onClose: () => void;
+  yesterday?: Yesterday | null;
 }) {
   const off = forecast.utcOffset * 1000;
   const { limits, openPaywall } = usePro();
@@ -118,9 +126,10 @@ function Body({
   const waterTemp = water0.length ? water0.reduce((a, b) => a + b, 0) / water0.length : null;
   const swell = Math.max(...hours.filter((h) => h.isDay).map((h) => h.swellHeight ?? 0), 0);
   const period = hours.find((h) => h.isDay && h.swellPeriod != null)?.swellPeriod ?? null;
-  const daylight = hours.filter((h) => h.isDay);
-  const sunrise = daylight[0]?.time;
-  const sunset = daylight.length ? daylight[daylight.length - 1].time + 3600 * 1000 : undefined;
+  // Real sunrise and sunset for the spot (user, 2026-12-10), not the first and last daylight forecast hours.
+  const sun = sunTimes(day * 86400000 - off, spot.lat, spot.lon);
+  const sunrise = sun.rise;
+  const sunset = sun.set;
   const seasLabel = water === 'inshore' ? 'Chop' : 'Seas';
   const wind =
     d.windMin != null && d.windMax != null && Math.round(d.windMin) !== Math.round(d.windMax)
@@ -230,7 +239,7 @@ function Body({
             <Stat
               label="Daylight"
               value={`${clock(sunrise, forecast.utcOffset)} – ${clock(sunset, forecast.utcOffset)}`}
-              detail="Roughly sunrise to sunset"
+              detail="Sunrise to sunset"
             />
           ) : null}
         </TwoColumnGrid>
@@ -243,6 +252,12 @@ function Body({
             {tides.map((t) => `${t.type === 'high' ? 'High' : 'Low'} ${clock(t.time, forecast.utcOffset)}`).join(' · ')}
           </ThemedText>
         ) : null}
+
+        {limits.score ? (
+          <DayPlan d={d} dayIndex={index} forecast={forecast} spot={spot} activity={activity} water={water} units={units} now={now} yesterday={yesterday} />
+        ) : (
+          <UnlockRow text="Plan the day with Saltcast Local: best window bar, bite times and moon, surf read, forecast confidence, a better spot nearby and the 0-100 score" onPress={unlock} />
+        )}
 
         <ThemedText type="smallBold" style={{ marginTop: Spacing.two }}>
           Hour by hour
@@ -313,7 +328,6 @@ function Body({
             ? `The colored number is the ${activity.name.toLowerCase()} score for that hour, in its rating's color.`
             : `The dot is the ${activity.name.toLowerCase()} rating for that hour.`}
         </ThemedText>
-        {limits.score ? null : <UnlockRow text="See a 0-100 score for every hour with Saltcast Local" onPress={unlock} />}
       </ScrollView>
     </>
   );
