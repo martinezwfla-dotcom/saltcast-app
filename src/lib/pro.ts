@@ -151,9 +151,9 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
   },
   {
     title: 'Your own wind and wave alerts',
-    text: 'Set your own wind, seas and tide limits for each spot.',
+    text: 'Set your own wind, seas, tide and time of day for each favorite spot, and get an alert when they line up, day or night.',
     icon: 'bell.badge.fill',
-    ready: false,
+    ready: true,
   },
   {
     title: 'Local Verified readings',
