@@ -395,7 +395,7 @@ export default function SpotsScreen() {
         </ThemedText>
       ) : null}
 
-      {/* Around the current spot (moved here from Salt Social; below the map in Map view, user 2026-12-08). */}
+      {/* Around the current spot (moved here from Saltcast Social; below the map in Map view, user 2026-12-08). */}
       <PinRow icon="mappin.and.ellipse" title={`Around ${getSpot(spotId).name}`} sub="Nearby places, live cams, local report">
         <LocalCard spot={getSpot(spotId)} activityId={activityId} />
       </PinRow>

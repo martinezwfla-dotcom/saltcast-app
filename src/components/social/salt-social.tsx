@@ -44,7 +44,7 @@ type SheetState =
 type Filter = 'mine' | 'all' | BoardId;
 
 /**
- * Salt Social, the community board (same posts and accounts as saltcastflorida.com/social/).
+ * Saltcast Social, the community board (same posts and accounts as saltcastflorida.com/social/).
  * Anyone can read. Posting, replies, likes, Report and Block need a free account (email link sign-in).
  */
 /**
@@ -129,7 +129,7 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
   const need = (n: Next, then?: () => void) => {
     // Free plan: read everything; an account (posting, replies, likes) comes with Saltcast Local (user, 2026-12-08).
     if (!limits.socialAccount && !profile?.is_admin) {
-      Alert.alert('Join Salt Social', `Reading Salt Social is free. Posting, replying and liking come with ${PlanName}.`, [
+      Alert.alert('Join Saltcast Social', `Reading Saltcast Social is free. Posting, replying and liking come with ${PlanName}.`, [
         { text: 'Not now', style: 'cancel' },
         { text: `See ${PlanName}`, onPress: () => (sheet ? upgrade() : openPaywall()) },
       ]);
@@ -192,7 +192,7 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
       ? 'Sign in'
       : sheet?.kind === 'profile'
         ? sheet.first
-          ? 'Join Salt Social'
+          ? 'Join Saltcast Social'
           : 'Your profile'
         : sheet?.kind === 'compose'
           ? 'New post'
@@ -206,7 +206,7 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
     <View style={{ flex: 1 }}>
       <View style={s.head}>
         <View style={s.top}>
-          <ThemedText style={[s.h1, { flex: 1 }]}>Salt Social</ThemedText>
+          <ThemedText style={[s.h1, { flex: 1 }]}>Saltcast Social</ThemedText>
           <Pressable
             onPress={openWebsite}
             accessibilityRole="link"

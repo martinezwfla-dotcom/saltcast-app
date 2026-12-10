@@ -55,9 +55,9 @@ export type PlanLimits = {
   changeAlerts: boolean;
   /** The 0-100 score on the rating card. The Favorable / Marginal / Unfavorable rating is always free. */
   score: boolean;
-  /** Salt Social: create an account and post. Everyone can read. */
+  /** Saltcast Social: create an account and post. Everyone can read. */
   socialAccount: boolean;
-  /** New Salt Social posts a week (members). */
+  /** New Saltcast Social posts a week (members). */
   socialPostsPerWeek: number;
 };
 /** Final split, user-approved 2026-12-08 (free vs Saltcast Local lists). */
@@ -135,7 +135,7 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
     ready: true,
   },
   {
-    title: 'Join Salt Social',
+    title: 'Join Saltcast Social',
     text: 'Make an account to post, reply and like. Anyone can read for free.',
     icon: 'bubble.left.and.bubble.right.fill',
     ready: true,

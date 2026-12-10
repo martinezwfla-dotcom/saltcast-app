@@ -129,7 +129,7 @@ export function SignInBody({ startError }: { startError?: string | null }) {
     <View>
       <ThemedText>Sign in to post, reply and like. No password: we email you a 6-digit code.</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
-        Same account as Salt Social on saltcastflorida.com.
+        Same account as Saltcast Social on saltcastflorida.com.
       </ThemedText>
       <Label>Email</Label>
       <Field
@@ -211,7 +211,7 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
   const confirmDelete = () =>
     Alert.alert(
       'Delete your account?',
-      'This deletes your Salt Social account, profile, posts and replies for good. It cannot be undone.',
+      'This deletes your Saltcast Social account, profile, posts and replies for good. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -221,7 +221,7 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
             try {
               await deleteAccount();
               setProfile(null);
-              Alert.alert('Account deleted', 'Your Salt Social account and everything you posted are gone.');
+              Alert.alert('Account deleted', 'Your Saltcast Social account and everything you posted are gone.');
               onSaved();
             } catch (x) {
               Alert.alert("Couldn't delete", msg(x));
@@ -263,7 +263,7 @@ export function ProfileBody({ first, onSaved, onReports }: { first: boolean; onS
       ) : null}
       <ErrorText text={err} />
       <View style={st.actions}>
-        <Btn title={first ? 'Join Salt Social' : 'Save'} onPress={save} busy={busy} />
+        <Btn title={first ? 'Join Saltcast Social' : 'Save'} onPress={save} busy={busy} />
       </View>
 
       {!first ? (

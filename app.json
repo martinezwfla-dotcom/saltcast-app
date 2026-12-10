@@ -68,7 +68,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Saltcast lets you pick photos to post in Salt Social or send in for Share Your Saltcast Pics. Only the photos you choose are sent.",
+          "photosPermission": "Saltcast lets you pick photos to post in Saltcast Social or send in for Share Your Saltcast Pics. Only the photos you choose are sent.",
           "cameraPermission": false,
           "microphonePermission": false
         }
