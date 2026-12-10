@@ -90,34 +90,38 @@ function AlertsSync() {
  * (the phone's location, sent each time the app opens, when notifications and location are allowed).
  */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting, alerts } = useSettings();
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting, alerts, plannerAlerts } =
+    useSettings();
   const { isPro, limits } = usePro();
   const voiceAlerts = voiceSetting && isPro;
   const ratingSpots = limits.ratingAlertSpots;
   const changes = limits.changeAlerts;
   // Favorable alerts come from the server (since 1.3.5): send the picked activities, or null when they're off.
   const fav = alerts.enabled && alerts.activities.length ? alerts.activities : null;
+  // Best window planner (Saltcast Local): the morning push needs the favorites even with every other alert off.
+  const plan = plannerAlerts && isPro && favorites.length > 0;
   const key =
-    (changeAlerts || fav ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
+    (changeAlerts || fav || plan ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
     (voiceAlerts ? '' : '#quiet') +
     '#r' + ratingSpots +
     '#fav' + (fav ? fav.join(',') : '') +
     (changeAlerts ? '#chg' : '') +
-    (changes ? '' : '#nochg');
+    (changes ? '' : '#nochg') +
+    (plan ? '#plan' : '');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes, fav).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes, fav, plan).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
     // Opening the app refreshes the list, so the server keeps a current token.
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && (changeAlerts || localAlerts || fav)) run();
+      if (state === 'active' && (changeAlerts || localAlerts || fav || plan)) run();
     });
     return () => {
       clearTimeout(timer);
@@ -170,7 +174,7 @@ function AlertTaps() {
 
   useEffect(() => {
     const data = response?.notification.request.content.data as
-      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number; here?: boolean }
+      | { spotId?: string; activityId?: ActivityId; lat?: number; lon?: number; here?: boolean; type?: string }
       | undefined;
     // An alert where you are: open the forecast where the phone is now.
     if (data?.here && !data.spotId) {
@@ -193,7 +197,8 @@ function AlertTaps() {
     lastAlertTap = Date.now();
     setSpot(spotId);
     if (data?.activityId) setActivity(data.activityId);
-    router.navigate('/');
+    // The morning Best window planner opens Best windows at its top spot.
+    router.navigate(data?.type === 'planner' ? '/best-times' : '/');
     // Only react to a new tap, not to settings changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
