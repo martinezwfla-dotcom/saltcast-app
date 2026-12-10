@@ -3,13 +3,15 @@ import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ProBadge, UnlockRow } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Card } from '@/components/ui';
+import { Card, Icon } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
+import { Activities, type ActivityId } from '@/data/activities';
 import { getSpot } from '@/data/spots';
 import { requestAlertPermission } from '@/lib/alerts';
 import {
   defaultLimit,
   limitSummary,
+  removeCustomLimit,
   setCustomLimit,
   TideChoices,
   TimeChoices,
@@ -23,26 +25,33 @@ import { useSettings } from '@/state/settings';
 const C = Colors.dark;
 
 /**
- * Your own wind and wave alerts (Saltcast Local): per favorite spot, the wind, seas, tide and time of day you go out in.
- * The server checks every 15 minutes, day and night, and lets you know when 2 hours in a row meet them all.
+ * Your own wind and wave alerts (Saltcast Local): per favorite spot, one alert per activity (user, 2026-12-10), each
+ * with the wind, seas, tide and time of day you go out in for it. The server checks every 15 minutes, day and night,
+ * and lets you know when 2 hours in a row meet them all ("Surf's up! New Smyrna Beach is within your surfing limits").
  */
 export function CustomAlerts() {
   const { favorites, activityId } = useSettings();
   const { isPro } = usePro();
   const { limits } = useCustomLimits();
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null); // "<spot>|<activity>" being edited
+  const [adding, setAdding] = useState<string | null>(null); // spot whose activity chips are showing
   const [denied, setDenied] = useState(false);
   const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
 
-  async function toggle(id: string, on: boolean) {
-    if (on) {
-      const ok = await requestAlertPermission();
-      setDenied(!ok);
-      if (!ok) return;
-    }
-    const l = limits[id] ?? defaultLimit(activityId);
-    setCustomLimit(id, { ...l, on });
-    if (on) setOpen(id);
+  async function allowed() {
+    const ok = await requestAlertPermission();
+    setDenied(!ok);
+    return ok;
+  }
+  async function add(spotId: string, act: ActivityId) {
+    if (!(await allowed())) return;
+    setCustomLimit(spotId, defaultLimit(act, getSpot(spotId).facing));
+    setAdding(null);
+    setOpen(`${spotId}|${act}`);
+  }
+  async function toggle(spotId: string, l: CustomLimit, on: boolean) {
+    if (on && !(await allowed())) return;
+    setCustomLimit(spotId, { ...l, on });
   }
 
   return (
@@ -53,42 +62,93 @@ export function CustomAlerts() {
           <ProBadge />
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Set the wind, seas, tide and time of day you go out in, for each favorite spot. We&apos;ll let you know when
-          they line up for 2 hours or more in the next 12 hours.
+          Pick an activity at a favorite spot and set the wind, seas, tide and time of day you go out in. We&apos;ll let
+          you know when they line up for 2 hours or more in the next 12 hours. Add one for each activity, like surfing
+          and fishing at the same beach.
         </ThemedText>
       </View>
       {!isPro ? (
         <UnlockRow text={`Set your own limits with ${PlanName}`} />
       ) : !spots.length ? (
         <ThemedText type="small" themeColor="textSecondary">
-          On the Spots tab, tap the star on a spot to add it to your favorites. Your own limits are set per favorite.
+          On the Spots tab, tap the star on a spot to add it to your favorites. Your own alerts are set per favorite.
         </ThemedText>
       ) : (
         spots.map((s) => {
-          const l = limits[s.id];
-          const on = !!l?.on;
-          const expanded = on && open === s.id;
+          const list = limits[s.id] ?? [];
+          const free = Activities.filter((a) => !list.some((l) => l.act === a.id));
+          // The activity you have picked on Today comes first.
+          free.sort((a, b) => Number(b.id === activityId) - Number(a.id === activityId));
           return (
             <View key={s.id} style={styles.spot}>
-              <View style={styles.row}>
-                <Pressable
-                  style={{ flex: 1, gap: 2 }}
-                  onPress={() => on && setOpen(expanded ? null : s.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${s.name} limits`}>
-                  <ThemedText type="smallBold">{s.name}</ThemedText>
-                  <ThemedText type="small" themeColor={on ? 'accent' : 'textSecondary'}>
-                    {on ? `${limitSummary(l)}${expanded ? '' : '  · Edit'}` : 'Off'}
-                  </ThemedText>
-                </Pressable>
-                <Switch
-                  value={on}
-                  onValueChange={(v) => toggle(s.id, v)}
-                  trackColor={{ true: C.accent, false: C.backgroundElement }}
-                  accessibilityLabel={`Own alerts for ${s.name}`}
-                />
-              </View>
-              {expanded ? <LimitEditor value={l} onChange={(v) => setCustomLimit(s.id, v)} /> : null}
+              <ThemedText type="smallBold" style={{ paddingTop: 10 }}>
+                {s.name}
+              </ThemedText>
+              {list.map((l) => {
+                const k = `${s.id}|${l.act}`;
+                const expanded = open === k;
+                return (
+                  <View key={k} style={styles.alert}>
+                    <View style={styles.row}>
+                      <Pressable
+                        style={{ flex: 1, gap: 2 }}
+                        onPress={() => setOpen(expanded ? null : k)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${actName(l.act)} limits at ${s.name}`}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Icon name={actIcon(l.act)} size={16} color={l.on ? C.accent : C.textSecondary} />
+                          <ThemedText type="smallBold">{actName(l.act)}</ThemedText>
+                        </View>
+                        <ThemedText type="small" themeColor={l.on ? 'accent' : 'textSecondary'}>
+                          {l.on ? limitSummary(l) : 'Off'}
+                          {expanded ? '' : '  · Edit'}
+                        </ThemedText>
+                      </Pressable>
+                      <Switch
+                        value={l.on}
+                        onValueChange={(v) => toggle(s.id, l, v)}
+                        trackColor={{ true: C.accent, false: C.backgroundElement }}
+                        accessibilityLabel={`${actName(l.act)} alert at ${s.name}`}
+                      />
+                    </View>
+                    {expanded ? (
+                      <LimitEditor
+                        value={l}
+                        onChange={(v) => setCustomLimit(s.id, v)}
+                        onRemove={() => {
+                          removeCustomLimit(s.id, l.act);
+                          setOpen(null);
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+              {free.length ? (
+                adding === s.id ? (
+                  <View style={{ gap: Spacing.two, paddingVertical: Spacing.two }}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      What&apos;s it for? Starting limits fit the activity, and you can change them.
+                    </ThemedText>
+                    <View style={styles.chips}>
+                      {free.map((a) => (
+                        <Pressable key={a.id} onPress={() => add(s.id, a.id)} accessibilityRole="button" style={styles.chip}>
+                          <Icon name={a.icon} size={14} color={C.text} />
+                          <ThemedText type="small" style={{ fontWeight: 600 }}>
+                            {a.name}
+                          </ThemedText>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : (
+                  <Pressable onPress={() => setAdding(s.id)} accessibilityRole="button" style={{ paddingVertical: 10 }}>
+                    <ThemedText type="smallBold" themeColor="accent">
+                      {list.length ? '+ Add an alert for another activity' : '+ Add an alert'}
+                    </ThemedText>
+                  </Pressable>
+                )
+              ) : null}
             </View>
           );
         })
@@ -110,7 +170,10 @@ export function CustomAlerts() {
   );
 }
 
-function LimitEditor({ value, onChange }: { value: CustomLimit; onChange: (v: CustomLimit) => void }) {
+const actName = (id: ActivityId) => Activities.find((a) => a.id === id)?.name ?? id;
+const actIcon = (id: ActivityId) => Activities.find((a) => a.id === id)?.icon ?? 'bell.fill';
+
+function LimitEditor({ value, onChange, onRemove }: { value: CustomLimit; onChange: (v: CustomLimit) => void; onRemove: () => void }) {
   const set = (p: Partial<CustomLimit>) => onChange({ ...value, ...p });
   return (
     <View style={{ gap: Spacing.two, paddingBottom: Spacing.two }}>
@@ -150,6 +213,15 @@ function LimitEditor({ value, onChange }: { value: CustomLimit; onChange: (v: Cu
         step={0.5}
         onChange={(v) => set({ smin: v })}
       />
+      <Stepper
+        label="Period at least"
+        value={value.pmin ?? 0}
+        text={value.pmin ? `${value.pmin} s` : 'Any'}
+        min={0}
+        max={16}
+        step={1}
+        onChange={(v) => set({ pmin: v })}
+      />
       <Segment choices={TideChoices} value={value.tide} onChange={(v) => set({ tide: v })} />
       <Segment choices={TimeChoices} value={value.win} onChange={(v) => set({ win: v })} />
       <View style={styles.row}>
@@ -164,8 +236,14 @@ function LimitEditor({ value, onChange }: { value: CustomLimit; onChange: (v: Cu
         />
       </View>
       <ThemedText type="small" themeColor="textSecondary">
-        Morning and Afternoon mean daylight hours before and after noon.
+        Period is the seconds between waves: longer means cleaner, stronger waves (7 s and up is good surf on the
+        Atlantic, 5 s on the Gulf). Morning and Afternoon mean daylight hours before and after noon.
       </ThemedText>
+      <Pressable onPress={onRemove} accessibilityRole="button" style={{ paddingVertical: 6 }}>
+        <ThemedText type="smallBold" style={{ color: C.noGo }}>
+          Remove this alert
+        </ThemedText>
+      </Pressable>
     </View>
   );
 }
@@ -217,6 +295,18 @@ function Segment<T extends string>({ choices, value, onChange }: { choices: { va
 
 const styles = StyleSheet.create({
   spot: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  alert: { paddingLeft: Spacing.two, borderLeftWidth: 2, borderLeftColor: C.border, marginTop: Spacing.one },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 10 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   stepBtn: {
