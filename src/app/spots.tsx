@@ -10,7 +10,7 @@ import { PinRow } from '@/components/pin-row';
 import { PlanName } from '@/lib/pro';
 import { PinColor, SpotMap } from '@/components/spot-map';
 import { ThemedText } from '@/components/themed-text';
-import { Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
+import { ActivityPicker, Card, Header, Icon, Screen, WebsiteUrl } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { getActivity } from '@/data/activities';
 import { useAutoAlerts } from '@/lib/auto-alerts';
@@ -303,7 +303,7 @@ function MapSection({ spots }: { spots: Spot[] }) {
       <ThemedText type="small" themeColor="textSecondary">
         {failed
           ? "Couldn't load the ratings right now. The pins still open each spot."
-          : `Colors show the ${activity.name.toLowerCase()} rating right now. Tap a pin, then Open this spot.`}
+          : `Colors show where ${activity.name.toLowerCase()} is Favorable, Marginal or Unfavorable right now. Pick another activity above to switch. Tap a pin to open that spot.`}
       </ThemedText>
     </View>
   );
@@ -335,7 +335,7 @@ function ViewingCard() {
 }
 
 export default function SpotsScreen() {
-  const { favorites, customSpots, spotId, hidden, showSpot, activityId } = useSettings();
+  const { favorites, customSpots, spotId, hidden, showSpot, activityId, setActivity } = useSettings();
   const [editing, setEditing] = useState(false);
   const removed = Spots.filter((s) => hidden.includes(s.id));
   const allSpots = [...Spots, ...customSpots];
@@ -384,6 +384,8 @@ export default function SpotsScreen() {
       />
 
 
+      {/* Pick a sport and the pins show where it's good right now (user 2026-12-09). Same choice as Today. */}
+      {view === 'map' ? <ActivityPicker value={activityId} onChange={setActivity} /> : null}
       {view === 'map' ? (
         <MapSection spots={activityId === 'surfing' ? mapSpots.filter(isSurfSpot) : mapSpots} />
       ) : null}

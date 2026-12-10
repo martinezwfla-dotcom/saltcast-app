@@ -53,10 +53,17 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 window.setPins=function(list){
  layer.clearLayers();var pts=[];
  list.forEach(function(p){
+  // One tap opens the spot (user 2026-12-10: the popup + "Open this spot" button took several taps).
+  // A bigger invisible ring under each dot makes it easy to hit with a finger.
+  var open=function(){post({goto:p.id});};
+  L.circleMarker([p.lat,p.lon],{radius:22,stroke:false,fillOpacity:0,fillColor:"#000"}).on("click",open).addTo(layer);
   var m=L.circleMarker([p.lat,p.lon],{radius:p.sel?12:9,color:p.sel?"#0E2A33":"#fff",weight:p.sel?3:2,fillColor:p.color,fillOpacity:.95});
-  m.bindPopup("<b>"+(p.fav?"&#9733; ":"")+esc(p.name)+"</b><br><span class=r><i style='background:"+p.color+"'></i>"+esc(p.rating)+"</span><br><span class=k>"+esc(p.line)+"</span><button class=go data-go='"+esc(p.id)+"'>Open this spot</button>");
+  m.on("click",open);
   m.bindTooltip(esc(p.name),{permanent:true,direction:"right",offset:[8,0],className:"lbl"});
   m.addTo(layer);if(p.sel)m.bringToFront();pts.push([p.lat,p.lon]);});
+ // Dots always sit above every tap ring, so a tap on a dot opens that dot.
+ layer.eachLayer(function(l){if(l.options.radius!==22)l.bringToFront();});
+ layer.eachLayer(function(l){if(l.options.weight===3)l.bringToFront();});
  allPts=pts;
  if(!fitted&&pts.length){fitted=true;fit();setTimeout(window.refit,300);}
  labels();
@@ -65,7 +72,7 @@ post({ready:true});
 </script></body></html>`;
 }
 
-/** One Leaflet map in a WebView. Tapping "Open this spot" in a pin's popup calls onOpen. */
+/** One Leaflet map in a WebView. Tapping a pin calls onOpen. */
 function MapWeb({ pins, onOpen, style }: { pins: string; onOpen: (id: string) => void; style?: object }) {
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const [ready, setReady] = useState(false);
