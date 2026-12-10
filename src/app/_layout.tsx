@@ -51,7 +51,7 @@ function HideSplashWhenReady({ children }: { children: ReactNode }) {
   );
 }
 
-/** Keeps the Go alerts up to date, and opens the right spot when one is tapped. */
+/** Keeps Fish on! alerts up to date (Favorable alerts come from the server), and opens the right spot when one is tapped. */
 function AlertsSync() {
   const { loaded, alerts, favorites, customSpots, voiceAlerts: voiceSetting } = useSettings();
   // Spoken alert sounds are a Saltcast Pro perk. The alerts themselves are free and play the normal sound.
@@ -90,16 +90,20 @@ function AlertsSync() {
  * (the phone's location, sent each time the app opens, when notifications and location are allowed).
  */
 function ChangeAlertsSync() {
-  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting } = useSettings();
+  const { loaded, changeAlerts, changeAlertMode, favorites, customSpots, localAlerts, activityId, voiceAlerts: voiceSetting, alerts } = useSettings();
   const { isPro, limits } = usePro();
   const voiceAlerts = voiceSetting && isPro;
   const ratingSpots = limits.ratingAlertSpots;
   const changes = limits.changeAlerts;
+  // Favorable alerts come from the server (since 1.3.5): send the picked activities, or null when they're off.
+  const fav = alerts.enabled && alerts.activities.length ? alerts.activities : null;
   const key =
-    (changeAlerts ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
+    (changeAlerts || fav ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
     (voiceAlerts ? '' : '#quiet') +
     '#r' + ratingSpots +
+    '#fav' + (fav ? fav.join(',') : '') +
+    (changeAlerts ? '#chg' : '') +
     (changes ? '' : '#nochg');
 
   useEffect(() => {
@@ -107,13 +111,13 @@ function ChangeAlertsSync() {
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes, fav).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
     // Opening the app refreshes the list, so the server keeps a current token.
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && (changeAlerts || localAlerts)) run();
+      if (state === 'active' && (changeAlerts || localAlerts || fav)) run();
     });
     return () => {
       clearTimeout(timer);

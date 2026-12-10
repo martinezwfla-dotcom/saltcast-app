@@ -49,7 +49,7 @@ function GoAlerts() {
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">Favorable alerts</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Get a heads-up when conditions look favorable at your favorite spots.
+            A heads-up the moment a favorite spot turns Favorable for your activities, any time of day.
           </ThemedText>
         </View>
         <Switch
@@ -98,7 +98,7 @@ function GoAlerts() {
               ? 'On the Spots tab, tap the star on a spot to add it to your favorites. Alerts are for favorites only.'
               : !alerts.activities.length
                 ? 'Pick at least one activity.'
-                : 'Alerts come at 6am on a favorable day, or the evening before for an early start. They use the latest forecast your phone has, so open the app now and then to keep them fresh.'}
+                : 'Saltcast checks the forecast every 15 minutes, day and night, and lets you know when it turns Favorable. No need to open the app. Use Focus or Do Not Disturb on your iPhone for quiet time.'}
           </ThemedText>
           {!isPro && favorites.length > 1 ? (
             <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
@@ -191,7 +191,7 @@ function ChangeAlerts() {
       {changeAlerts ? (
         <ThemedText type="small" themeColor="textSecondary">
           {favorites.length
-            ? 'No alerts between 9pm and 6am except warnings. Always check forecasts before heading out.'
+            ? 'Checked every 15 minutes, day and night. Always check forecasts before heading out.'
             : 'On the Spots tab, tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
         </ThemedText>
       ) : null}
@@ -266,7 +266,7 @@ function LocalAlerts() {
       ) : null}
       {localAlerts && notif && loc ? (
         <ThemedText type="small" themeColor="textSecondary">
-          On. Quiet from 9pm to 6am except warnings. Always check forecasts before heading out.
+          On, day and night. Always check forecasts before heading out.
         </ThemedText>
       ) : null}
     </Card>

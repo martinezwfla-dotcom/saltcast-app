@@ -6,10 +6,10 @@ import { Platform } from 'react-native';
 import { isSurfSpot, type Spot } from '@/data/spots';
 
 /**
- * Weather change alerts. Unlike the Favorable alerts, these come from the Saltcast server:
- * it checks each followed spot every 15 minutes and sends a push when the weather is
- * improving, worsening or turns severe. The server only gets the push token and the
- * favorite spots' names and positions.
+ * Server alerts. The Saltcast server checks each followed spot every 15 minutes, day and night, and sends a push
+ * when the weather is improving, worsening or turns severe, and (since 1.3.5) when it turns Favorable for the
+ * activities picked under Favorable alerts. The server only gets the push token and the favorite spots' names
+ * and positions.
  */
 const Endpoint = 'https://saltcastflorida.com/api/subscribe';
 
@@ -19,7 +19,7 @@ export type ChangeAlertMode = 'all' | 'fav' | 'severe';
  * What the server is told per spot. Free plan (no improving/worsening alerts): weather = rain coming + warnings,
  * weatherfav = that plus "turned Favorable" for the first favorite.
  */
-type ServerMode = ChangeAlertMode | 'weather' | 'weatherfav';
+type ServerMode = ChangeAlertMode | 'weather' | 'weatherfav' | 'none';
 
 /** The free plan's version of a chosen mode: the first favorite keeps Favorable alerts, rain and warnings stay free. */
 function freeMode(mode: ChangeAlertMode, rated: boolean): ServerMode {
@@ -53,6 +53,8 @@ export type Here = { name: string; lat: number; lon: number };
  * `voice` false turns off the spoken alert sounds ("Surf's up!", the warning horn).
  * `ratingSpots`: how many favorites (in order) get rating alerts; the rest get warnings only
  * (free plan: 1, Saltcast Local: all). Safety warnings and lightning go to every spot either way.
+ * `fav`: activities for Favorable alerts ("Lines in!", "Surf's up!") on those rating spots, or null when they're off.
+ * With weather change alerts off (`enabled` false) the spots are still sent for Favorable alerts alone.
  */
 export async function syncChangeAlerts(
   enabled: boolean,
@@ -63,23 +65,28 @@ export async function syncChangeAlerts(
   voice = true,
   ratingSpots = Infinity,
   changes = true,
+  fav: string[] | null = null,
 ) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
-  const list: { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean }[] = enabled
+  const favOn = !!fav && fav.length > 0;
+  type Entry = { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean; go?: boolean };
+  const list: Entry[] = enabled || favOn
     ? spots.slice(0, 29).map((s, i) => ({
         name: s.name,
         lat: s.lat,
         lon: s.lon,
         faces: s.facing,
         ...(isSurfSpot(s) ? {} : { surf: false }),
-        mode: changes ? (i < ratingSpots ? mode : 'severe') : freeMode(mode, i < ratingSpots),
+        mode: !enabled ? 'none' : changes ? (i < ratingSpots ? mode : 'severe') : freeMode(mode, i < ratingSpots),
+        ...(favOn && i < ratingSpots ? { go: true } : {}),
       }))
     : [];
   if (here) list.push({ ...here, here: true });
   // voice false: the server sends these with the normal iPhone sound instead of the spoken clips.
-  const body = { kind: 'expo', token, spots: list, act, ...(voice ? {} : { voice: false }) };
+  // fav is always sent (empty when off), so the server takes Favorable alerts from it, not from the mode.
+  const body = { kind: 'expo', token, spots: list, act, fav: favOn ? fav : [], ...(voice ? {} : { voice: false }) };
   const r = await fetch(Endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
