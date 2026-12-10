@@ -42,7 +42,7 @@ export function SurfQualityLine({
       <Pressable onPress={onLocked} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wave quality with ${PlanName}`}>
         <Icon name="lock.fill" size={14} color={C.maybe} />
         <ThemedText type="small" themeColor="textSecondary" style={styles.text}>
-          Wave quality: how clean and powerful the surf is, with {PlanName}
+          {PlanName} · wave quality, size and frequency
         </ThemedText>
       </Pressable>
     );

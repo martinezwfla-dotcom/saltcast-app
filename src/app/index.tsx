@@ -201,7 +201,8 @@ export default function TodayScreen() {
               </ThemedText>
             </Pressable>
             )}
-            {isPro ? null : (
+            {/* 2026-12-09 user: no second lock; the plan row shows only where no activity teaser does (non-surf spot on Surfing). */}
+            {isPro || !(activityId === 'surfing' && noSurf) ? null : (
               <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
                 <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
                 <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
