@@ -4,18 +4,18 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
-import { getActivity, type ActivityId } from '@/data/activities';
-import { getSpot, notSurfSpot, setCustomSpots, type Spot } from '@/data/spots';
-import { findBestWindows } from '@/lib/best-times';
+import { type ActivityId } from '@/data/activities';
+import { getSpot, setCustomSpots, type Spot } from '@/data/spots';
 import { fetchForecast } from '@/lib/forecast';
-import { clock, dayLabel } from '@/lib/format';
+import { clock } from '@/lib/format';
 import { limitsFor, loadProActive } from '@/lib/pro';
 import { tideFishing } from '@/lib/tide-fishing';
 
 /**
- * Go alerts for favorite spots. Everything runs on the phone: the app checks the
- * forecast for each favorite when it opens and in the background, then schedules
- * local notifications for upcoming Go windows. Nothing is sent to a server.
+ * Favorable alerts settings. Since 1.3.5 (2026-12-10) the Saltcast server sends Favorable alerts ("Lines in!",
+ * "Surf's up!") around the clock, the moment a favorite turns Favorable (lib/push.ts sends the chosen activities).
+ * The phone no longer schedules them, so they don't go stale or need the app opened. What still runs here is
+ * "Fish on!" (the day's best bite, from the tide times, a Saltcast Local perk).
  */
 
 export type AlertSettings = { enabled: boolean; activities: ActivityId[] };
@@ -25,18 +25,6 @@ export const DefaultAlerts: AlertSettings = { enabled: false, activities: [] };
 /** What the alert check needs from the saved settings. voiceAlerts false (or no Pro) plays the normal iPhone sound. */
 export type AlertInput = { alerts: AlertSettings; favorites: string[]; customSpots: Spot[]; voiceAlerts?: boolean; biteAlerts?: boolean };
 
-/**
- * Spoken sounds bundled with the app (app.json, expo-notifications "sounds"): each says the activity's
- * Favorable phrase, like "Lines in!" or "Surf's up!". The server uses the same file names for its alerts.
- */
-const FavSound: Record<ActivityId, string> = {
-  fishing: 'fav-fishing.wav',
-  boating: 'fav-boating.wav',
-  diving: 'fav-diving.wav',
-  paddling: 'fav-paddle.wav',
-  surfing: 'fav-surf.wav',
-  sailing: 'fav-sail.wav',
-};
 /** "Fish on!": the day's best bite (moving tide, Favorable) is starting. A separate alert from "Lines in!". */
 const FishOnSound = 'fish-on.wav';
 const BiteIdPrefix = 'bite-';
@@ -44,6 +32,7 @@ const BiteIdPrefix = 'bite-';
 const TaskName = 'saltcast-go-alerts';
 /** Keys of alerts already scheduled, with the time each one fires, so the same window isn't announced twice. */
 const SentKey = 'saltcast.alerts.sent.v1';
+/** Favorable alerts the phone used to schedule itself (before 1.3.5): cleared so they don't double up with the server's. */
 const IdPrefix = 'go-';
 
 const Hour = 3600 * 1000;
@@ -59,28 +48,6 @@ if (Platform.OS !== 'web') {
   });
 }
 
-/** Local hour (0 to 23) of a time at the spot. */
-function localHour(time: number, utcOffset: number) {
-  return new Date(time + utcOffset * 1000).getUTCHours();
-}
-
-/** The given local hour on the same local day as `time`. */
-function atLocalHour(time: number, utcOffset: number, hour: number) {
-  const d = new Date(time + utcOffset * 1000);
-  d.setUTCHours(hour, 0, 0, 0);
-  return d.getTime() - utcOffset * 1000;
-}
-
-/**
- * When to send the alert for a window: 6am on the day, or 8pm the evening before for a
- * window that starts before 7:30am, so there's time to plan.
- */
-function alertTime(start: number, utcOffset: number) {
-  const early =
-    localHour(start, utcOffset) < 7 || (localHour(start, utcOffset) === 7 && new Date(start).getUTCMinutes() < 30);
-  return early ? atLocalHour(start - 24 * Hour, utcOffset, 20) : atLocalHour(start, utcOffset, 6);
-}
-
 type Sent = Record<string, number>;
 
 async function readSent(): Promise<Sent> {
@@ -91,12 +58,12 @@ async function readSent(): Promise<Sent> {
   }
 }
 
-/** Checks the forecast for each favorite and reschedules the Go alerts. */
+/** Clears the old on-phone Favorable alerts and reschedules Fish on! from the latest forecast. */
 export async function refreshAlerts(input: AlertInput, now = Date.now()) {
   if (Platform.OS === 'web') return;
   setCustomSpots(input.customSpots);
 
-  // Clear alerts that haven't fired yet; they're rebuilt from the latest forecast.
+  // Clear alerts that haven't fired yet: old Favorable ones for good, Fish on! is rebuilt from the latest forecast.
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
@@ -111,7 +78,8 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
   for (const k of Object.keys(sent)) if (sent[k] > now) delete sent[k];
 
   const { alerts, favorites } = input;
-  if (!alerts.enabled || !alerts.activities.length || !favorites.length) {
+  // Only Fish on! is scheduled here now: nothing to do unless fishing is picked and Bite times are on.
+  if (!alerts.enabled || !alerts.activities.includes('fishing') || input.biteAlerts === false || !favorites.length) {
     await AsyncStorage.setItem(SentKey, JSON.stringify(sent));
     return;
   }
@@ -125,44 +93,9 @@ export async function refreshAlerts(input: AlertInput, now = Date.now()) {
     } catch {
       continue;
     }
-    for (const activityId of alerts.activities) {
-      if (notSurfSpot(activityId, spot)) continue; // no surf alerts where there's no surf break
-      const activity = getActivity(activityId);
-      const windows = findBestWindows(forecast, activity, spot, now, 8).filter(
-        (w) => w.verdict === 'go' && w.end > now,
-      );
-      const days = new Set<string>();
-      for (const w of windows) {
-        const day = new Date(w.start + forecast.utcOffset * 1000).toISOString().slice(0, 10);
-        // One alert per spot, activity and day: the first Go window.
-        if (days.has(day)) continue;
-        days.add(day);
-        const key = `${spot.id}|${activityId}|${day}`;
-        if (sent[key]) continue;
-
-        let at = alertTime(w.start, forecast.utcOffset);
-        // A window that's coming up soon but whose alert time has passed is announced right away.
-        if (at <= now) {
-          if (w.start - now > 12 * Hour) continue;
-          at = now + 5000;
-        }
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${IdPrefix}${key}`,
-          content: {
-            title: `Favorable for ${activity.name.toLowerCase()} at ${spot.name}`,
-            body: `${dayLabel(w.start, forecast.utcOffset, at)} ${clock(w.start, forecast.utcOffset)} to ${clock(w.end, forecast.utcOffset)}. Tap for the details.`,
-            data: { spotId: spot.id, activityId },
-            sound: input.voiceAlerts === false ? 'default' : FavSound[activityId] ?? 'default',
-          },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
-        });
-        sent[key] = at;
-      }
-    }
-
     // Fish on!: when the day's best moving-tide stretch (Bite times) is Favorable, an alert as it starts.
     // Bite times are a Saltcast Local feature, so Fish on! is too.
-    if (alerts.activities.includes('fishing') && input.biteAlerts !== false) {
+    {
       for (const day of tideFishing(forecast, spot, now)) {
         const s = day.stretches.find((x) => x.best && x.verdict === 'go');
         if (!s || s.start <= now) continue;
