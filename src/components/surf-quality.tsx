@@ -78,7 +78,7 @@ export function SurfQualityLine({
 
 /** Locked Saltcast Local teaser for the other activities (user, 2026-12-09): one per activity, only real Local features. Free users only. */
 const LocalTease: Record<string, string> = {
-  fishing: 'Bite times: the best feeding windows for the whole week',
+  fishing: 'Bite times: when the fish are most active all week',
   boating: 'Best window planner: the calmest boating hours for the whole week',
   sailing: 'Breeze windows: hour-by-hour wind for 7 days, not just 48 hours',
   paddling: "Your own limits: set the wind and waves you paddle in and get alerts when it's calm",
