@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { isSurfSpot, type Spot } from '@/data/spots';
+import { serverLimit, type CustomLimit } from '@/lib/custom-alerts';
 
 /**
  * Server alerts. The Saltcast server checks each followed spot every 15 minutes, day and night, and sends a push
@@ -57,6 +58,8 @@ export type Here = { name: string; lat: number; lon: number };
  * With weather change alerts off (`enabled` false) the spots are still sent for Favorable alerts alone.
  * `plan`: Saltcast Local's Best window planner, a push each morning around 6 AM naming the best window this week at
  * the favorites (server: functions/planner.mjs). The favorites are sent for it even with every other alert off.
+ * `lims`: Saltcast Local's own wind and wave alerts, limits by spot id (lib/custom-alerts.ts), with the spot's NOAA tide
+ * station for the tide limit. Spots with limits are sent even with every other alert off.
  */
 export async function syncChangeAlerts(
   enabled: boolean,
@@ -69,13 +72,20 @@ export async function syncChangeAlerts(
   changes = true,
   fav: string[] | null = null,
   plan = false,
+  lims: Record<string, CustomLimit> | null = null,
 ) {
   const token = await pushToken();
   if (!token) return false;
   // surf: false tells the server it isn't a surf spot, so surfers get no rating alerts there (weather alerts still go).
   const favOn = !!fav && fav.length > 0;
-  type Entry = { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean; go?: boolean };
-  const list: Entry[] = enabled || favOn || plan
+  type Entry = { name: string; lat: number; lon: number; faces?: number; surf?: boolean; mode?: ServerMode; here?: boolean; go?: boolean; lim?: object; tst?: string; tsb?: string };
+  const limOn = !!lims && spots.some((s) => lims[s.id]?.on);
+  const own = (s: Spot) => {
+    const l = lims?.[s.id];
+    if (!l?.on) return {};
+    return { lim: serverLimit(l), ...(l.tide !== 'any' ? { tst: s.tideStation.id, ...(s.tideStation.backup ? { tsb: s.tideStation.backup.id } : {}) } : {}) };
+  };
+  const list: Entry[] = enabled || favOn || plan || limOn
     ? spots.slice(0, 29).map((s, i) => ({
         name: s.name,
         lat: s.lat,
@@ -84,6 +94,7 @@ export async function syncChangeAlerts(
         ...(isSurfSpot(s) ? {} : { surf: false }),
         mode: !enabled ? 'none' : changes ? (i < ratingSpots ? mode : 'severe') : freeMode(mode, i < ratingSpots),
         ...(favOn && i < ratingSpots ? { go: true } : {}),
+        ...own(s),
       }))
     : [];
   if (here) list.push({ ...here, here: true });

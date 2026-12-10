@@ -13,6 +13,7 @@ import type { ActivityId } from '@/data/activities';
 import { refreshAlerts, setBackgroundAlerts } from '@/lib/alerts';
 import { findHere } from '@/lib/here';
 import { findNearMe } from '@/lib/near-me';
+import { limitsKey, useCustomLimits } from '@/lib/custom-alerts';
 import { nearestSpot, syncChangeAlerts } from '@/lib/push';
 import { getSpot } from '@/data/spots';
 import { Paywall } from '@/components/paywall';
@@ -100,28 +101,33 @@ function ChangeAlertsSync() {
   const fav = alerts.enabled && alerts.activities.length ? alerts.activities : null;
   // Best window planner (Saltcast Local): the morning push needs the favorites even with every other alert off.
   const plan = plannerAlerts && isPro && favorites.length > 0;
+  // Your own wind and wave alerts (Saltcast Local): limits for favorites, sent with the list.
+  const { limits: ownLimits } = useCustomLimits();
+  const ownKey = isPro ? limitsKey(ownLimits, favorites) : '';
+  const lims = ownKey ? ownLimits : null;
   const key =
-    (changeAlerts || fav || plan ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
+    (changeAlerts || fav || plan || ownKey ? favorites.join('|') + '#' + customSpots.map((c) => c.id).join('|') + '#' + changeAlertMode + '#' + activityId : 'off') +
     (localAlerts ? '#here' : '') +
     (voiceAlerts ? '' : '#quiet') +
     '#r' + ratingSpots +
     '#fav' + (fav ? fav.join(',') : '') +
     (changeAlerts ? '#chg' : '') +
     (changes ? '' : '#nochg') +
-    (plan ? '#plan' : '');
+    (plan ? '#plan' : '') +
+    (ownKey ? '#own' + ownKey : '');
 
   useEffect(() => {
     if (!loaded || Platform.OS === 'web') return;
     const spots = favorites.map(getSpot).filter((s, i) => s.id === favorites[i]);
     const run = async () => {
       const here = localAlerts ? await findHere() : null;
-      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes, fav, plan).catch(() => false);
+      return syncChangeAlerts(changeAlerts, spots, changeAlertMode, here, activityId, voiceAlerts, ratingSpots, changes, fav, plan, lims).catch(() => false);
     };
     // Wait a moment so several quick star taps send one update.
     const timer = setTimeout(run, 2000);
     // Opening the app refreshes the list, so the server keeps a current token.
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && (changeAlerts || localAlerts || fav || plan)) run();
+      if (state === 'active' && (changeAlerts || localAlerts || fav || plan || ownKey)) run();
     });
     return () => {
       clearTimeout(timer);

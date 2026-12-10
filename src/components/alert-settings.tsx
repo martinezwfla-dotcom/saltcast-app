@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
+import { CustomAlerts } from '@/components/custom-alerts';
 import { ProBadge, UnlockRow } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui';
@@ -25,6 +26,7 @@ export function AlertSettings() {
       <GoAlerts />
       <PlannerAlerts />
       <ChangeAlerts />
+      <CustomAlerts />
       <VoiceAlerts />
     </View>
   );
