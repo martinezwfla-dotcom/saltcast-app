@@ -8,7 +8,7 @@ type SocialContextValue = {
   ready: boolean;
   userId: string | null;
   email: string | null;
-  /** The signed-in person's Salt Social profile; null until they make one. */
+  /** The signed-in person's Saltcast Social profile; null until they make one. */
   profile: Profile | null;
   setProfile: (p: Profile | null) => void;
   reloadProfile: () => Promise<Profile | null>;
@@ -20,7 +20,7 @@ type SocialContextValue = {
 
 const SocialContext = createContext<SocialContextValue | null>(null);
 
-/** Salt Social account state for the whole app, and the sign-in link handler (saltcast://dock-talk#access_token=...). */
+/** Saltcast Social account state for the whole app, and the sign-in link handler (saltcast://dock-talk#access_token=...). */
 export function SocialProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);

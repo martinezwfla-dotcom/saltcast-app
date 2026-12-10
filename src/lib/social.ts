@@ -6,7 +6,7 @@ import type { SFSymbol } from 'expo-symbols';
 import type { ActivityId } from '@/data/activities';
 
 /**
- * Salt Social: the Saltcast community board, shared with saltcastflorida.com/social/.
+ * Saltcast Social: the Saltcast community board, shared with saltcastflorida.com/social/.
  *
  * Accounts and posts live in the same Supabase project as the website, so one account works in both.
  * Tables and safety rules: saltcast-site .server/supabase/community.sql (row level security, bad-word filter,
@@ -212,7 +212,7 @@ export function nice(m: string): string {
   if (/(expired|invalid)/i.test(m) && /(otp|token|code|link)/i.test(m)) return "That code or link didn't work. Send a new one.";
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
   if (/network request failed|failed to fetch|timed out|aborted/i.test(m))
-    return "Couldn't reach Salt Social. Check your connection and try again.";
+    return "Couldn't reach Saltcast Social. Check your connection and try again.";
   if (/row-level security/i.test(m)) return "You can't do that.";
   return m.replace(/^.*?:\s*(Please)/, '$1');
 }
@@ -287,7 +287,7 @@ async function token(): Promise<string | null> {
 
 /* ------------------------------------------------------------------ Sign in */
 
-/** Where the email's link sends people: back into the app's Salt Social tab. */
+/** Where the email's link sends people: back into the app's Saltcast Social tab. */
 export const RedirectUrl = ExpoLinking.createURL('dock-talk');
 
 /** Emails a sign-in link (and makes the account the first time). */
