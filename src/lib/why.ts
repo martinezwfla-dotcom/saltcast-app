@@ -1,7 +1,7 @@
 import type { ActivityId } from '@/data/activities';
 import type { DaySummary } from '@/lib/daily';
-import { compass, dayLabel, height, windSpeed, type Units } from '@/lib/format';
-import { effectiveCloud, isWetHour, type HourForecast, type Water } from '@/lib/forecast';
+import { compass, dayLabel, height, hourSky, windSpeed, type Units } from '@/lib/format';
+import { type HourForecast, type Water } from '@/lib/forecast';
 import { verdictRank, VerdictLabel } from '@/lib/verdict';
 
 /** A day's note: an optional bold lead ("Worse than Wed:") and the plain-English reason. */
@@ -181,22 +181,15 @@ export function explainDays(
 
 /** The sky right now, for the line under the rating: Sunny / Mostly sunny / Partly cloudy..., Clear at night. */
 export function skyNow(hour: HourForecast) {
-  const code = hour.weatherCode;
-  if (code != null && code >= 95) return '';
-  if (code != null && code >= 45 && code <= 48) return 'Foggy';
-  if (isWetHour(hour) && code != null) return code <= 57 ? 'Drizzle' : code <= 67 ? 'Rain' : 'Showers';
-  const cover = effectiveCloud(hour);
-  if (cover == null) return '';
-  const level = cover < 15 ? 0 : cover < 35 ? 1 : cover < 65 ? 2 : cover < 85 ? 3 : 4;
-  return (hour.isDay ? DayWords : NightWords)[level];
+  // The rating's reasons already name model storms.
+  if (hour.weatherCode != null && hour.weatherCode >= 95) return '';
+  return hourSky(hour);
 }
-
-const DayWords = ['Sunny', 'Mostly sunny', 'Partly cloudy', 'Mostly cloudy', 'Cloudy'];
-const NightWords = ['Clear', 'Mostly clear', 'Partly cloudy', 'Mostly cloudy', 'Cloudy'];
 
 /** The rating's reason line, led by the sky: "Mostly sunny, wind 16 kt · Seas 1.8 ft". */
 export function nowLine(hour: HourForecast, reasons: string[]) {
-  const sky = skyNow(hour);
+  let sky = skyNow(hour);
+  if (/rain/i.test(sky) && reasons.some((r) => /chance of rain/.test(r))) sky = '';
   if (!reasons.length) return sky ? `${sky}. Conditions look good.` : 'Conditions look good.';
   if (!sky) return reasons.join(' · ');
   const [first, ...rest] = reasons;

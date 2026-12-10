@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { getSpot } from '@/data/spots';
 import { fetchForecast, type Forecast, type Water } from '@/lib/forecast';
+import { attachSkyObs, fetchSkyObs } from '@/lib/sky-obs';
 
 /** Forecasts are reused for 30 minutes before fetching again. */
 const MaxAge = 30 * 60 * 1000;
@@ -41,11 +42,22 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Puts what the nearest weather station sees on the current hour (every 10 minutes), so "now" matches the sky. */
+const obsAt = new Map<string, number>();
+async function refreshObs(key: string, force = false) {
+  if (!force && Date.now() - (obsAt.get(key) ?? 0) < 10 * 60 * 1000) return;
+  obsAt.set(key, Date.now());
+  const spot = getSpot(key.split('|')[0]);
+  const obs = await fetchSkyObs(spot.lat, spot.lon).catch(() => null);
+  const current = entries.get(key)?.forecast;
+  if (current) update(key, { forecast: attachSkyObs(current, obs) });
+}
+
 async function load(key: string, force = false) {
   const [spotId, water] = key.split('|') as [string, Water];
   const entry = entries.get(key) ?? Empty;
   if (entry.loading) return;
-  if (!force && entry.forecast && Date.now() - entry.forecast.fetchedAt < MaxAge) return;
+  if (!force && entry.forecast && Date.now() - entry.forecast.fetchedAt < MaxAge) return void refreshObs(key);
 
   update(key, { loading: true, error: undefined });
   // Show the saved forecast straight away while the fresh one loads.
@@ -57,6 +69,7 @@ async function load(key: string, force = false) {
     const forecast = await fetchForecast(getSpot(spotId), water);
     update(key, { forecast, loading: false, offline: false });
     AsyncStorage.setItem(CacheKey(key), JSON.stringify(forecast)).catch(() => {});
+    refreshObs(key, true);
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Could not load the forecast';
     const kept = entries.get(key)?.forecast;

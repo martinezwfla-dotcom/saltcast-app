@@ -25,7 +25,12 @@ export type HourForecast = {
   waterTemp: number | null;
   /** Inshore (bay, sound, ICW) hour: wind is the town's, so the model's gust spread over land is ignored. */
   sheltered?: boolean;
+  /** What the nearest airport weather station actually sees, on the current hour only (see sky-obs.ts). */
+  obs?: SkyObs;
 };
+
+/** A measured sky: cloud cover from the station's cloud layers, and rain, storms or fog it reports now. */
+export type SkyObs = { cover: number | null; wet: boolean; storm: boolean; fog: boolean; text: string; station: string; time: number };
 
 export type TideEvent = { time: number; height: number; type: 'high' | 'low' };
 
@@ -374,19 +379,44 @@ export function currentHourIndex(forecast: Forecast, now: number) {
 
 /**
  * How cloudy the sky looks, 0 to 100: low and mid clouds count fully, thin high cirrus counts 40%
- * (it still looks sunny). Falls back to total cloud cover, then the weather code. Same as the website.
+ * (it still looks sunny), total cover past the cirrus counts, the station's measured clouds and a 25%+ / 40%+
+ * rain chance raise it. Falls back to total cloud cover, then the weather code. Same as the website.
  */
 export function effectiveCloud(h: HourForecast): number | null {
-  if (h.cloudLow != null || h.cloudMid != null || h.cloudHigh != null) {
-    return Math.max(h.cloudLow ?? 0, h.cloudMid ?? 0, 0.4 * (h.cloudHigh ?? 0));
-  }
-  if (h.cloudCover != null) return h.cloudCover;
   const code = h.weatherCode;
-  return code == null ? null : code === 0 ? 5 : code === 1 ? 25 : code === 2 ? 50 : 95;
+  let cover: number | null;
+  if (h.cloudLow != null || h.cloudMid != null || h.cloudHigh != null) {
+    cover = Math.max(h.cloudLow ?? 0, h.cloudMid ?? 0, 0.4 * (h.cloudHigh ?? 0));
+    // Total cover beyond the thin high cloud still counts, so a sky the layers miss isn't called sunny.
+    if (h.cloudCover != null) cover = Math.max(cover, h.cloudCover - 0.6 * (h.cloudHigh ?? 0));
+  } else if (h.cloudCover != null) cover = h.cloudCover;
+  else cover = code == null ? null : code === 0 ? 5 : code === 1 ? 25 : code === 2 ? 50 : 95;
+  if (cover == null && h.obs?.cover == null) return null;
+  // The station's measured clouds win when they show more than the model.
+  cover = Math.max(cover ?? 0, h.obs?.cover ?? 0);
+  // A real chance of rain means clouds around: never Sunny or Clear at 25%+, at least Mostly cloudy at 40%+.
+  const pp = h.precipChance ?? 0;
+  if (pp >= 40) cover = Math.max(cover, 65);
+  else if (pp >= 25) cover = Math.max(cover, 35);
+  return cover;
+}
+
+/** Sky level 0 to 4: Sunny (Clear), Mostly sunny, Partly cloudy, Mostly cloudy, Cloudy. */
+export function skyLevel(h: HourForecast) {
+  const cover = effectiveCloud(h);
+  return cover == null ? null : cover < 15 ? 0 : cover < 35 ? 1 : cover < 65 ? 2 : cover < 85 ? 3 : 4;
+}
+
+/** "Rain likely" or "Chance of rain" for a dry hour with a high rain chance; "" otherwise. */
+export function rainHint(h: HourForecast) {
+  if (isWetHour(h)) return '';
+  const pp = h.precipChance ?? 0;
+  return pp >= 60 ? 'Rain likely' : pp >= 40 ? 'Chance of rain' : '';
 }
 
 /** A rain weather code with a real (35%+) chance of rain, so a stray model drizzle code doesn't count. */
 export function isWetHour(h: HourForecast) {
+  if (h.obs?.wet) return true;
   const code = h.weatherCode;
   return code != null && code >= 51 && code <= 82 && (h.precipChance == null || h.precipChance >= 35);
 }

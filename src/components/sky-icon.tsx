@@ -167,8 +167,8 @@ export function dayKind(d: DaySummary): SkyKind | null {
 /** Icon for the sky in one hour (night shows the moon). */
 export function hourKind(h: HourForecast): SkyKind | null {
   const code = h.weatherCode;
-  if (code != null && code >= 95) return 'storm';
-  if (code != null && code >= 45 && code <= 48) return 'fog';
+  if ((code != null && code >= 95) || h.obs?.storm) return 'storm';
+  if ((code != null && code >= 45 && code <= 48) || h.obs?.fog) return 'fog';
   if (isWetHour(h)) return 'rain';
   const cover = effectiveCloud(h);
   if (cover == null) return null;

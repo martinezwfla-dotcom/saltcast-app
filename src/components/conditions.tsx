@@ -14,7 +14,7 @@ import type { Spot } from '@/data/spots';
 import type { DaySummary } from '@/lib/daily';
 import { TrendText } from '@/components/trend-text';
 import type { Forecast, HourForecast, TideEvent, Water } from '@/lib/forecast';
-import { clock, compass, dayLabel, height, temperature, weatherShort, weatherSymbol, weatherText, windSpeed, type Units } from '@/lib/format';
+import { clock, compass, dayLabel, height, hourSky, hourSymbol, temperature, weatherSymbol, weatherText, windSpeed, type Units } from '@/lib/format';
 import { rateHour, VerdictLabel, windRelation } from '@/lib/verdict';
 import { explainDays } from '@/lib/why';
 
@@ -101,10 +101,10 @@ export function ConditionsGrid({ hour, spot, units }: { hour: HourForecast; spot
       />
       <Stat icon="thermometer.medium" label="Water" value={temperature(hour.waterTemp, units)} />
       <Stat
-        icon={weatherSymbol(hour.weatherCode, hour.isDay)}
+        icon={hourSymbol(hour)}
         label="Weather"
         value={temperature(hour.airTemp, units)}
-        detail={`${weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
+        detail={`${hourSky(hour) || weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
       />
       <MoonStat time={hour.time} />
     </TwoColumnGrid>
@@ -230,9 +230,9 @@ export function HourlyStrip({
             ) : (
               <View style={[styles.dot, { backgroundColor: VerdictColor[r.verdict] }]} />
             )}
-            <Icon name={weatherSymbol(h.weatherCode, h.isDay)} size={20} color={C.text} />
+            <Icon name={hourSymbol(h)} size={20} color={C.text} />
             <ThemedText type="small" themeColor="textSecondary">
-              {weatherShort(h.weatherCode, h.isDay)}
+              {hourSky(h, true)}
             </ThemedText>
             <ThemedText type="smallBold">{windSpeed(h.wind, units)}</ThemedText>
             <View style={styles.rain}>

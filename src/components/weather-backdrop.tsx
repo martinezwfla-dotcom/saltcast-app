@@ -19,8 +19,8 @@ export type WxKind = 'clear' | 'mostly' | 'part' | 'mostlycloudy' | 'cloudy' | '
 /** The sky right now, in the same steps as the website. */
 export function wxKind(h: HourForecast): WxKind | null {
   const code = h.weatherCode;
-  if (code != null && code >= 95) return 'storm';
-  if (code != null && code >= 45 && code <= 48) return 'fog';
+  if ((code != null && code >= 95) || h.obs?.storm) return 'storm';
+  if ((code != null && code >= 45 && code <= 48) || h.obs?.fog) return 'fog';
   if (isWetHour(h)) return code === 65 || code === 82 ? 'heavy' : code != null && code <= 57 ? 'drizzle' : 'rain';
   const cc = effectiveCloud(h);
   if (cc == null) return null;
