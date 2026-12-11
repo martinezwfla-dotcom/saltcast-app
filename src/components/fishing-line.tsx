@@ -40,7 +40,7 @@ export function FishingLine({
     <View style={{ gap: 6 }}>
       <View style={styles.row} accessibilityLabel={`Fishing right now. ${read.head}. ${read.bite?.text ?? ''}. ${unlocked ? read.points.join('. ') : ''}`}>
         <Icon name="fish" size={16} />
-        <View style={[styles.text, { gap: 6 }]}>
+        <View style={styles.body}>
           <ThemedText type="smallBold">{read.head}</ThemedText>
           {read.bite || fish ? (
             <View style={styles.chips}>
@@ -62,7 +62,7 @@ export function FishingLine({
             ? read.points.map((p) => (
                 <View key={p} style={styles.point}>
                   <View style={styles.dot} />
-                  <ThemedText type="small" style={styles.text}>
+                  <ThemedText type="small" style={styles.pointText}>
                     {p}
                   </ThemedText>
                 </View>
@@ -86,7 +86,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   text: { flexShrink: 1 },
   chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  point: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  // flex: 1 (not just flexShrink) so iOS wraps long bullets instead of clipping them at the card edge (user, 2026-12-11).
+  body: { flex: 1, minWidth: 0, gap: 6 },
+  point: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, alignSelf: 'stretch' },
+  pointText: { flex: 1, minWidth: 0 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.accent, marginTop: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
 });
