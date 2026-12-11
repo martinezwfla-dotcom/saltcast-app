@@ -235,7 +235,7 @@ export function ForecastCharts({
   sel?: number;
   onSel?: (i: number) => void;
   /** Opens the 12-month moon calendar (Saltcast Local) or, for free users, the plan page. */
-  onMoonCalendar?: { open: () => void; locked: boolean };
+  onMoonCalendar?: { open: () => void; label: string };
 }) {
   const [selInner, setSelRaw] = useState(0);
   const sel = selProp ?? selInner;
@@ -391,7 +391,7 @@ function MoonCard({
   days: number[];
   picked: number | null;
   onPick: (ms: number) => void;
-  calendar?: { open: () => void; locked: boolean };
+  calendar?: { open: () => void; label: string };
 }) {
   const m = moonInfo(time);
   return (
@@ -444,12 +444,12 @@ function MoonCard({
         <Pressable
           onPress={calendar.open}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.moonCal, calendar.locked && styles.moonCalLocked, pressed && { opacity: 0.8 }]}>
-          <Icon name={calendar.locked ? 'lock.fill' : 'calendar'} size={16} color={calendar.locked ? C.maybe : C.background} />
-          <ThemedText type="smallBold" style={{ flex: 1, color: calendar.locked ? C.text : C.background }}>
-            Moon calendar: the next 12 months{calendar.locked ? ' with Saltcast Local' : ''}
+          style={({ pressed }) => [styles.moonCal, pressed && { opacity: 0.8 }]}>
+          <Icon name="calendar" size={16} color={C.background} />
+          <ThemedText type="smallBold" style={{ flex: 1, color: C.background }}>
+            {calendar.label}
           </ThemedText>
-          <Icon name="chevron.right" size={14} color={calendar.locked ? C.maybe : C.background} />
+          <Icon name="chevron.right" size={14} color={C.background} />
         </Pressable>
       ) : null}
     </Card>
@@ -474,7 +474,6 @@ const styles = StyleSheet.create({
   swatch: { width: 14, height: 3, borderRadius: 2 },
   moonNow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   moonCal: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent },
-  moonCalLocked: { backgroundColor: C.backgroundSelected, borderWidth: 1, borderColor: C.maybe },
   moonDay: {
     alignItems: 'center',
     gap: 3,
