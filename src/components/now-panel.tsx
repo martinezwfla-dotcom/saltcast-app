@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { FloridaMap } from '@/components/florida-map';
+import { ThemedText } from '@/components/themed-text';
+import { Colors } from '@/constants/theme';
+import type { Spot } from '@/data/spots';
+
+const C = Colors.dark;
+
+/**
+ * Today rating card, every activity (user, 2026-12-11): the "right now" details with a faint Florida behind them,
+ * the spot marked and gently pulsing. No box around it ("so it's not blocky"); the outline is faint enough to keep
+ * the text readable over the weather animation.
+ */
+export function NowPanel({ title, sub, spot, children }: { title: string; sub: string; spot: Spot; children: ReactNode }) {
+  return (
+    <View style={styles.wrap}>
+      <FloridaMap width={230} lat={spot.lat} lon={spot.lon} fill={0.06} stroke={0.22} pulse style={styles.map} />
+      <View style={styles.head}>
+        <ThemedText type="smallBold" style={styles.title}>
+          {title.toUpperCase()}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {sub}
+        </ThemedText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { alignSelf: 'stretch', gap: 10 },
+  map: { position: 'absolute', right: -6, top: -14 },
+  head: { gap: 1 },
+  title: { color: C.accent, letterSpacing: 1.2, fontSize: 12 },
+});

@@ -34,6 +34,7 @@ import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
 import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
 import { FishingLine } from '@/components/fishing-line';
+import { NowPanel } from '@/components/now-panel';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -181,10 +182,8 @@ export default function TodayScreen() {
                 )}
               </View>
             </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              {activity.name} right now · {spot.region}
-              {water !== 'near' ? ` · ${WaterLabels[water].label}` : ''}
-            </ThemedText>
+            {/* The "right now" details in one glass panel with Florida and the spot behind them, every activity (user, 2026-12-11). */}
+            <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`} spot={spot}>
             {noSurf ? <NoSurfNote spot={spot} /> : null}
             {/* Surfing: how good the waves are right now (Saltcast Local; free users see a locked teaser). */}
             {activityId === 'surfing' && !noSurf ? (
@@ -198,7 +197,7 @@ export default function TodayScreen() {
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />
-              <ThemedText style={{ flexShrink: 1 }}>
+              <ThemedText style={{ flex: 1, minWidth: 0 }}>
                 {activityId === 'surfing' && !limits.score ? `${freeSurfLine.charAt(0).toUpperCase()}${freeSurfLine.slice(1)}.` : nowLine(hour, rating.reasons)}
               </ThemedText>
             </View>
@@ -208,6 +207,7 @@ export default function TodayScreen() {
                 <ThemedText style={styles.rainWarnText}>{rating.warning}</ThemedText>
               </View>
             ) : null}
+            </NowPanel>
             {!noSurf && days[0]?.trend ? (
               <View style={styles.nowLine}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.todayTag}>

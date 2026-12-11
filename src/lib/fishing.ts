@@ -18,13 +18,15 @@ const Hour = 3600 * 1000;
 
 export type DayPart = 'night' | 'dawn' | 'morning' | 'midday' | 'afternoon' | 'dusk';
 
+export type FishPoint = { tag: string; text: string };
+
 export type FishRead = {
   /** Bold lead: "Incoming tide · high at 1:12 PM" (inshore, nearshore) or "Seas 2-3 ft at 8 s · Comfortable ride" (offshore). */
   head: string;
   /** Bite time now or next, matching the Bite times tab (moving tide in daylight). */
   bite?: { now: boolean; text: string };
-  /** Saltcast Local: one sentence per point, best first. */
-  points: string[];
+  /** Saltcast Local: one tagged line per point, best first ("Dawn", "Water", "Wind", "Pressure", "Moon"). */
+  points: FishPoint[];
   /** Saltcast Local: species likely biting, for a chip row. */
   species: string[];
   part: DayPart;
@@ -98,10 +100,16 @@ const ang = (a: number, b: number) => {
   return d > 180 ? 360 - d : d;
 };
 const fromNorth = (d: number | null) => d != null && ang(d, 0) <= 50;
-const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
-/** Where to fish at this time of day, by water. */
+/** Where to fish at this time of day, by water (the time of day itself is shown as the row's tag). */
 function tactic(water: Water, part: DayPart, h: HourForecast, fish: string[]): string {
+  const t = tacticLine(water, part, h, fish);
+  const i = t.indexOf(': ');
+  const body = i > 0 ? t.slice(i + 2) : t;
+  return body.charAt(0).toUpperCase() + body.slice(1);
+}
+
+function tacticLine(water: Water, part: DayPart, h: HourForecast, fish: string[]): string {
   const sunny = (skyLevel(h) ?? 2) <= 1;
   const cold = h.airTemp != null && h.airTemp < 55;
   if (water === 'inshore') {
@@ -147,7 +155,7 @@ function tactic(water: Water, part: DayPart, h: HourForecast, fish: string[]): s
     case 'afternoon':
       return 'Afternoon: the trolling bite can come back late';
     case 'dusk':
-      return 'Late bite on the troll before dark';
+      return 'Dusk: late bite on the troll before dark';
     default:
       return 'Night: the snapper bite picks up on the bottom';
   }
@@ -197,11 +205,11 @@ function pressure(hours: HourForecast[], i: number): string | null {
   // The forecast starts at midnight, so early in the day compare with midnight instead of 24 hours back.
   const day = p(i - 24) ?? (i >= 6 ? p(0) : null);
   const inHg = (now * 0.02953).toFixed(2);
-  if (day != null && now - day >= 4 && fromNorth(hours[i].windDir)) return `Pressure ${inHg} in and rising after the front: the bite is often slow, fish slower and deeper`;
+  if (day != null && now - day >= 4 && fromNorth(hours[i].windDir)) return `Rising after the front (${inHg} in): the bite is often slow, fish slower and deeper`;
   if (d == null) return null;
-  if (d <= -1.5) return `Pressure ${inHg} in and falling: fish often feed hard ahead of a front`;
-  if (d >= 1.5) return `Pressure ${inHg} in and rising: the bite can slow for a bit`;
-  return `Pressure steady at ${inHg} in`;
+  if (d <= -1.5) return `Falling (${inHg} in): fish often feed hard ahead of a front`;
+  if (d >= 1.5) return `Rising (${inHg} in): the bite can slow for a bit`;
+  return `Steady at ${inHg} in`;
 }
 
 /** Strong or weak tides from the moon. */
@@ -254,34 +262,28 @@ export function fishRead(forecast: Forecast, index: number, spot: Spot, water: W
     else bite = { now: false, text: `Next bite time ${dayName(stretch.start)}${clock(stretch.start, offset)}` };
   }
 
-  const points: string[] = [tactic(water, part, h, species)];
+  const PartTag: Record<DayPart, string> = { night: 'Night', dawn: 'Dawn', morning: 'Morning', midday: 'Midday', afternoon: 'Afternoon', dusk: 'Dusk' };
+  const points: FishPoint[] = [{ tag: PartTag[part], text: tactic(water, part, h, species) }];
   if (water === 'off') {
     const atl = spot.region === 'Atlantic' || spot.region === 'Keys';
     // The Gulf Stream runs north along the southeast coast: a north wind against it stands the seas up.
-    if (atl && spot.lat < 28.7 && fromNorth(h.windDir) && (h.wind ?? 0) >= 12) points.push('North wind against the Gulf Stream: steep, choppy seas out there');
+    if (atl && spot.lat < 28.7 && fromNorth(h.windDir) && (h.wind ?? 0) >= 12) points.push({ tag: 'Wind', text: 'North wind against the Gulf Stream: steep, choppy seas out there' });
     else if (species.includes('sailfish') && h.windDir != null && ang(h.windDir, 45) <= 60 && (h.wind ?? 0) >= 10 && (h.wind ?? 0) <= 20)
-      points.push('Classic sailfish wind on the reef edge');
+      points.push({ tag: 'Wind', text: 'Classic sailfish wind on the reef edge' });
   } else {
     const c = clarity(water, h, species);
-    if (c) points.push(c);
+    if (c) points.push({ tag: 'Water', text: c });
     // Wind against the tide: the ebb runs out toward open water, the flood runs in.
     if (tide && h.windDir != null && (h.wind ?? 0) >= 10) {
       const current = tide.rising ? spot.facing + 180 : spot.facing;
-      if (ang((h.windDir + 180) % 360, current) > 120) points.push('Wind against the tide: choppy in the passes and inlets');
+      if (ang((h.windDir + 180) % 360, current) > 120) points.push({ tag: 'Wind', text: 'Against the tide: choppy in the passes and inlets' });
     }
   }
   const pr = pressure(forecast.hours, index);
-  if (pr) points.push(pr);
+  if (pr) points.push({ tag: 'Pressure', text: pr });
   if (water !== 'off') {
     const m = moonPull(now);
-    if (m) points.push(m);
+    if (m) points.push({ tag: 'Moon', text: m });
   }
   return { head, bite, points, species, part };
-}
-
-/** "Likely biting: redfish, trout and sheepshead", with grouper and snapper always an offshore option. */
-export function speciesText(read: FishRead, water: Water) {
-  const fish = read.species;
-  if (water === 'off') return fish.length ? `Likely: ${list(fish)}, plus grouper and snapper on the bottom` : 'Likely: grouper and snapper on the bottom';
-  return fish.length ? `Likely biting: ${list(fish)}` : '';
 }
