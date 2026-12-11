@@ -27,7 +27,7 @@ import { HourDetailCard, LocalPitch, SwellStrip } from '@/components/local-extra
 import { MoonCalendar } from '@/components/moon-calendar';
 import { nextFavorable, useYesterday } from '@/lib/local-insights';
 import { currentHourIndex, waterFor, WaterLabels } from '@/lib/forecast';
-import { clock, compass, dayLabel, height, temperature, timeRange, windSpeed } from '@/lib/format';
+import { clock, compass, dayLabel, degrees, height, temperature, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
@@ -134,9 +134,25 @@ export default function TodayScreen() {
           <Card style={styles.verdictCard}>
             <WeatherBackdrop hour={hour} />
             <View style={styles.verdictRow}>
-              <ThemedText style={styles.townName} numberOfLines={2}>
-                {spot.name}
-              </ThemedText>
+              <View style={styles.townCol}>
+                <ThemedText style={styles.townName} numberOfLines={2}>
+                  {spot.name}
+                </ThemedText>
+                {/* Today's high and low air temperature, easy to see next to the town (free, user 2026-12-11). */}
+                {days[0] && days[0].high != null && days[0].low != null ? (
+                  <View style={styles.hiLoRow} accessible accessibilityLabel={`Today's high ${degrees(days[0].high, units)}, low ${degrees(days[0].low, units)}`}>
+                    <ThemedText style={styles.hiLoText}>
+                      <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>H </ThemedText>
+                      {degrees(days[0].high, units)}
+                    </ThemedText>
+                    <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>·</ThemedText>
+                    <ThemedText style={styles.hiLoText}>
+                      <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>L </ThemedText>
+                      {degrees(days[0].low, units)}
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
               <View style={styles.verdictSide}>
                 {noSurf ? (
                   <NoSurfPill large />
@@ -264,7 +280,7 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
-          <ConditionsGrid hour={hour} spot={spot} units={units} onMoonCalendar={limits.score ? () => setCalOpen(true) : openPaywall} />
+          <ConditionsGrid hour={hour} spot={spot} units={units} today={days[0]} onMoonCalendar={limits.score ? () => setCalOpen(true) : openPaywall} />
           <BuoyCard spot={spot} water={water} units={units} />
           <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
 
@@ -423,7 +439,11 @@ const styles = StyleSheet.create({
   spotName: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   verdictRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, alignSelf: 'stretch' },
-  townName: { flexShrink: 1, fontSize: 30, lineHeight: 36, fontWeight: 700 },
+  townName: { fontSize: 30, lineHeight: 36, fontWeight: 700 },
+  townCol: { flexShrink: 1, gap: 2 },
+  hiLoRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  hiLoText: { fontSize: 20, lineHeight: 26, fontWeight: 700, color: Colors.dark.text },
+  hiLoKey: { color: Colors.dark.textSecondary, fontWeight: 600 },
   center: {
     alignItems: 'center',
     paddingVertical: Spacing.five,
