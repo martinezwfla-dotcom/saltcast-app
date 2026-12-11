@@ -232,7 +232,14 @@ export function HourlyStrip({
       onLayout={(e) => (width.current = e.nativeEvent.layout.width)}>
       {hours.map((h, i) => {
         const r = rateHour(h, activity, spot);
-        const day = i === 0 ? 'Now' : clock(h.time, utcOffset) === '12am' ? dayLabel(h.time, utcOffset, now) : ' ';
+        // Day name and date at each midnight, e.g. "Sat 13" (user, 2026-12-11).
+        const local = new Date(h.time + utcOffset * 1000);
+        const day =
+          i === 0
+            ? 'Now'
+            : clock(h.time, utcOffset) === '12am'
+              ? `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][local.getUTCDay()]} ${local.getUTCDate()}`
+              : ' ';
         const on = selected === i;
         return (
           <Pressable
@@ -358,6 +365,10 @@ export function DailyForecast({
             <View style={styles.dayRow}>
               <View style={styles.dayName}>
                 <ThemedText type="smallBold">{dayLabel(d.time, utcOffset, now)}</ThemedText>
+                {/* The date under the day name (user, 2026-12-11), e.g. "Dec 12". */}
+                <ThemedText type="small" themeColor="textSecondary">
+                  {new Date(d.time + utcOffset * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}
+                </ThemedText>
                 {dayKind(d) ? (
                   <SkyIcon kind={dayKind(d)} size={26} />
                 ) : (

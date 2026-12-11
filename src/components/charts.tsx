@@ -11,6 +11,8 @@ import { moonInfo } from '@/lib/moon';
 
 const Dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekday = (time: number, utcOffset: number) => Dow[new Date(time + utcOffset * 1000).getUTCDay()];
+/** Day and date, e.g. "Sat 13" (user, 2026-12-11: the 7-day views need dates). */
+const dayDate = (time: number, utcOffset: number) => `${weekday(time, utcOffset)} ${new Date(time + utcOffset * 1000).getUTCDate()}`;
 
 const C = Colors.dark;
 
@@ -128,7 +130,7 @@ function LineChart({
             if (label !== '12am' && (label !== '12pm' || n > 96)) return null;
             return (
               <SvgText key={'x' + i} x={x(i)} y={H - 6} fontSize={11} fill={C.textSecondary} textAnchor="middle">
-                {label === '12am' ? weekday(h.time, utcOffset) : 'noon'}
+                {label === '12am' ? dayDate(h.time, utcOffset) : 'noon'}
               </SvgText>
             );
           })}
@@ -223,6 +225,7 @@ export function ForecastCharts({
   tides = [],
   sel: selProp,
   onSel,
+  onMoonCalendar,
 }: {
   hours: HourForecast[];
   units: Units;
@@ -233,6 +236,8 @@ export function ForecastCharts({
   /** Optional: the selected hour, shared with the hour strip. */
   sel?: number;
   onSel?: (i: number) => void;
+  /** Opens the 12-month moon calendar (Saltcast Local) or, for free users, the plan page. */
+  onMoonCalendar?: { open: () => void; label: string };
 }) {
   const [selInner, setSelRaw] = useState(0);
   const sel = selProp ?? selInner;
@@ -278,7 +283,7 @@ export function ForecastCharts({
   const hasTide = tide.some((v) => v != null);
   const x = hours[Math.min(sel, hours.length - 1)];
   if (!x) return null;
-  const when = sel === 0 ? 'Now' : `${weekday(x.time, utcOffset)} ${clock(x.time, utcOffset)}`;
+  const when = sel === 0 ? 'Now' : `${dayDate(x.time, utcOffset)} ${clock(x.time, utcOffset)}`;
   const tv = tide[sel];
   const tPrev = tide[Math.max(0, sel - 1)];
   const tNext = tide[Math.min(tide.length - 1, sel + 1)];
@@ -367,6 +372,7 @@ export function ForecastCharts({
         days={moonDays}
         picked={moonDay}
         onPick={setMoonDay}
+        calendar={onMoonCalendar}
       />
     </>
   );
@@ -379,6 +385,7 @@ function MoonCard({
   days,
   picked,
   onPick,
+  calendar,
 }: {
   time: number;
   label: string;
@@ -386,6 +393,7 @@ function MoonCard({
   days: number[];
   picked: number | null;
   onPick: (ms: number) => void;
+  calendar?: { open: () => void; label: string };
 }) {
   const m = moonInfo(time);
   return (
@@ -434,6 +442,18 @@ function MoonCard({
       <ThemedText type="small" themeColor="textSecondary">
         Tides swing the most around full and new moon. Tap a day, or move the chart marker.
       </ThemedText>
+      {calendar ? (
+        <Pressable
+          onPress={calendar.open}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.moonCal, pressed && { opacity: 0.8 }]}>
+          <Icon name="calendar" size={16} color={C.background} />
+          <ThemedText type="smallBold" style={{ flex: 1, color: C.background }}>
+            {calendar.label}
+          </ThemedText>
+          <Icon name="chevron.right" size={14} color={C.background} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -455,6 +475,7 @@ const styles = StyleSheet.create({
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 3, borderRadius: 2 },
   moonNow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  moonCal: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent },
   moonDay: {
     alignItems: 'center',
     gap: 3,

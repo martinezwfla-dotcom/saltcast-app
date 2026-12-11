@@ -23,6 +23,8 @@ export type HourForecast = {
   swellDir: number | null;
   swellPeriod: number | null;
   waterTemp: number | null;
+  /** Sea-level pressure, hPa (fishing pressure trend). Missing in forecasts cached by older versions. */
+  pressure?: number | null;
   /** Inshore (bay, sound, ICW) hour: wind is the town's, so the model's gust spread over land is ignored. */
   sheltered?: boolean;
   /** What the nearest airport weather station actually sees, on the current hour only (see sky-obs.ts). */
@@ -149,6 +151,7 @@ function fetchWeather(p: Point, days: number) {
       'cloud_cover_low',
       'cloud_cover_mid',
       'cloud_cover_high',
+      'pressure_msl',
     ].join(','),
     wind_speed_unit: 'kn',
     temperature_unit: 'fahrenheit',
@@ -360,6 +363,7 @@ export async function fetchForecast(spot: Spot, water: Water = 'near'): Promise<
       wind: w.wind_speed_10m?.[i] ?? null,
       windDir: w.wind_direction_10m?.[i] ?? null,
       gusts: w.wind_gusts_10m?.[i] ?? null,
+      pressure: w.pressure_msl?.[i] ?? null,
       waveHeight: meters(mv('wave_height')),
       waveDir: mv('wave_direction'),
       wavePeriod: mv('wave_period'),
