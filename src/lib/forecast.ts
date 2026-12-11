@@ -6,6 +6,8 @@ export type HourForecast = {
   time: number;
   isDay: boolean;
   airTemp: number | null;
+  /** Air temperature at the water point itself (offshore runs milder than the town), before the town temp replaces airTemp. */
+  pointAirTemp?: number | null;
   precipChance: number | null;
   weatherCode: number | null;
   /** Cloud cover, percent. Missing in forecasts cached by older versions. */
@@ -330,13 +332,29 @@ async function fetchWeatherAndMarine(spot: Spot, water: Water) {
   throw last;
 }
 
+/**
+ * Air temperature always comes from the town itself, whichever water tab is picked (user 2026-12-11: New Smyrna
+ * showed three different highs). The offshore point sits over warm ocean and the inshore point inland, so their air
+ * temps run warmer or colder than the beach. Same question as the Nearshore tab, so the shared forecast answers it from cache.
+ */
+async function fetchTownTemps(spot: Spot): Promise<Map<number, number>> {
+  const t = await firstOk([14, 10, 8], (d) => fetchWeather(forecastPoint(spot, 'near'), d));
+  const out = new Map<number, number>();
+  t.hourly.time.forEach((x, i) => {
+    const v = t.hourly.temperature_2m?.[i];
+    if (v != null) out.set(localToUtc(x, t.utc_offset_seconds), v);
+  });
+  return out;
+}
+
 export async function fetchForecast(spot: Spot, water: Water = 'near'): Promise<Forecast> {
-  const [[weather, marine], tides] = await Promise.all([
+  const [[weather, marine], tides, townTemps] = await Promise.all([
     fetchWeatherAndMarine(spot, water),
     fetchTides(spot).then(
       (t) => ({ ok: true as const, tides: t.tides, station: t.station }),
       (e: Error) => ({ ok: false as const, error: e.message }),
     ),
+    water === 'near' ? Promise.resolve(null) : fetchTownTemps(spot).catch(() => null),
   ]);
 
   const offset = weather.utc_offset_seconds;
@@ -373,6 +391,12 @@ export async function fetchForecast(spot: Spot, water: Water = 'near'): Promise<
       waterTemp: celsius(mv('sea_surface_temperature')),
     };
   });
+
+  if (townTemps)
+    for (const h of hours) {
+      h.pointAirTemp = h.airTemp;
+      h.airTemp = townTemps.get(h.time) ?? h.airTemp;
+    }
 
   // Inshore: protected water, so the waves are wind chop and there is no ocean swell.
   if (water === 'inshore') {

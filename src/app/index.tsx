@@ -27,7 +27,7 @@ import { HourDetailCard, LocalPitch, SwellStrip } from '@/components/local-extra
 import { MoonCalendar } from '@/components/moon-calendar';
 import { nextFavorable, useYesterday } from '@/lib/local-insights';
 import { currentHourIndex, waterFor, WaterLabels } from '@/lib/forecast';
-import { clock, compass, dayLabel, degrees, height, temperature, timeRange, windSpeed } from '@/lib/format';
+import { clock, compass, dayLabel, degrees, height, highLow, temperature, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
@@ -65,6 +65,14 @@ export default function TodayScreen() {
   const noSurf = notSurfSpot(activityId, spot);
   const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1, limits.bestHours)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
+  const offAir = (() => {
+    if (!forecast || water !== 'off') return '';
+    const day = (t: number) => Math.floor((t + forecast.utcOffset * 1000) / 86400000);
+    const v = forecast.hours
+      .filter((h) => day(h.time) === day(now) && h.pointAirTemp != null)
+      .map((h) => h.pointAirTemp as number);
+    return v.length ? highLow(Math.max(...v), Math.min(...v), units) : '';
+  })();
   const yesterday = useYesterday(spot, water, forecast, index, activity, days);
   // Saltcast Local: when it's next Favorable (or how long it stays Favorable).
   const nextFav = forecast && limits.score && !noSurf ? nextFavorable(forecast, activity, spot, index, limits.bestHours) : null;
@@ -152,6 +160,12 @@ export default function TodayScreen() {
                       {degrees(days[0].low, units)}
                     </ThemedText>
                   </View>
+                ) : null}
+                {/* Offshore: the air 30 nm out runs milder than the town (user 2026-12-11: "mention diff in temp offshore"). */}
+                {water === 'off' && offAir ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Offshore air {offAir}
+                  </ThemedText>
                 ) : null}
               </View>
               <View style={styles.verdictSide}>
