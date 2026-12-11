@@ -65,6 +65,16 @@ export default function TodayScreen() {
   const noSurf = notSurfSpot(activityId, spot);
   const nextBest = forecast ? findBestWindows(forecast, activity, spot, now, 1, limits.bestHours)[0] : undefined;
   const days = forecast ? summarizeDays(forecast, activity, spot, now, limits.forecastDays) : [];
+  // The high/low under the town is always the town's own (the beach forecast), whichever water is picked (user, 2026-12-11).
+  const { forecast: townForecast } = useForecast(spotId, 'near');
+  const townToday = townForecast ? summarizeDays(townForecast, activity, spot, now, 1)[0] : undefined;
+  const townHigh = townToday?.high ?? null;
+  const townLow = townToday?.low ?? null;
+  // Offshore: say how much warmer or cooler it runs out there than in town.
+  const offDiff = (a: number | null | undefined, b: number | null) => (a != null && b != null ? Math.round((a - b) * (units === 'metric' ? 5 / 9 : 1)) : null);
+  const offHighDiff = water === 'off' ? offDiff(days[0]?.high, townHigh) : null;
+  const offLowDiff = water === 'off' ? offDiff(days[0]?.low, townLow) : null;
+  const diffWord = (d: number, what: string) => (d === 0 ? `${what} about the same` : `${what} ${Math.abs(d)}° ${d > 0 ? 'warmer' : 'cooler'}`);
   const yesterday = useYesterday(spot, water, forecast, index, activity, days);
   // Saltcast Local: when it's next Favorable (or how long it stays Favorable).
   const nextFav = forecast && limits.score && !noSurf ? nextFavorable(forecast, activity, spot, index, limits.bestHours) : null;
@@ -140,18 +150,23 @@ export default function TodayScreen() {
                   {spot.name}
                 </ThemedText>
                 {/* Today's high and low air temperature, easy to see next to the town (free, user 2026-12-11). */}
-                {days[0] && days[0].high != null && days[0].low != null ? (
-                  <View style={styles.hiLoRow} accessible accessibilityLabel={`Today's high ${degrees(days[0].high, units)}, low ${degrees(days[0].low, units)}`}>
+                {townHigh != null && townLow != null ? (
+                  <View style={styles.hiLoRow} accessible accessibilityLabel={`Today's high in ${spot.name} ${degrees(townHigh, units)}, low ${degrees(townLow, units)}`}>
                     <ThemedText style={styles.hiLoText}>
                       <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>H </ThemedText>
-                      {degrees(days[0].high, units)}
+                      {degrees(townHigh, units)}
                     </ThemedText>
                     <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>·</ThemedText>
                     <ThemedText style={styles.hiLoText}>
                       <ThemedText style={[styles.hiLoText, styles.hiLoKey]}>L </ThemedText>
-                      {degrees(days[0].low, units)}
+                      {degrees(townLow, units)}
                     </ThemedText>
                   </View>
+                ) : null}
+                {offHighDiff != null && offLowDiff != null ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Offshore: {diffWord(offHighDiff, 'high')}, {diffWord(offLowDiff, 'low')}
+                  </ThemedText>
                 ) : null}
               </View>
               <View style={styles.verdictSide}>
