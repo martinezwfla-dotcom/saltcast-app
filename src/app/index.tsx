@@ -280,7 +280,7 @@ export default function TodayScreen() {
             utcOffset={forecast.utcOffset}
             onTracker={() => router.navigate({ pathname: '/radar', params: { show: 'tropics', at: String(Date.now()) } })}
           />
-          <ConditionsGrid hour={hour} spot={spot} units={units} today={days[0]} onMoonCalendar={limits.score ? () => setCalOpen(true) : openPaywall} />
+          <ConditionsGrid hour={hour} spot={spot} units={units} today={days[0]} onMoonCalendar={() => setCalOpen(true)} />
           <BuoyCard spot={spot} water={water} units={units} />
           <TideCard forecast={forecast} units={units} stationName={forecast.tideStation?.name ?? spot.tideStation.name} now={now} />
 
@@ -328,6 +328,7 @@ export default function TodayScreen() {
             tides={forecast.tides}
             sel={sel}
             onSel={setSel}
+            onMoonCalendar={{ open: () => setCalOpen(true), label: limits.score ? 'Moon calendar: the next 12 months' : 'Moon calendar: the next 30 days' }}
           />
 
           {noSurf ? null : (
@@ -369,7 +370,6 @@ export default function TodayScreen() {
           </>
           )}
 
-          {limits.score ? (
             <MoonCalendar
               visible={calOpen}
               onClose={() => setCalOpen(false)}
@@ -378,9 +378,13 @@ export default function TodayScreen() {
               days={days}
               units={units}
               now={now}
-              onOpenDay={setDayOpen}
+              onOpenDay={(i) => (i < limits.hourlyDays ? setDayOpen(i) : openPaywall())}
+              freeDays={limits.score ? undefined : 30}
+              onLocked={() => {
+                setCalOpen(false);
+                setTimeout(openPaywall, 450);
+              }}
             />
-          ) : null}
           <ThemedText type="small" themeColor="textSecondary" style={styles.updated}>
             Updated {clock(forecast.fetchedAt, forecast.utcOffset)}. Data from Open-Meteo and NOAA.
           </ThemedText>

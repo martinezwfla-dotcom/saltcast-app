@@ -11,6 +11,8 @@ import type { DaySummary } from '@/lib/daily';
 import { fetchDayTides, type Forecast, type TideEvent } from '@/lib/forecast';
 import { clock, height, type Units } from '@/lib/format';
 import { moonInfo } from '@/lib/moon';
+import { PlanName } from '@/lib/pro';
+import { UnlockRow } from '@/components/paywall';
 
 const C = Colors.dark;
 const Day = 86400000;
@@ -39,6 +41,8 @@ export function MoonCalendar({
   units,
   now,
   onOpenDay,
+  freeDays,
+  onLocked,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -48,6 +52,9 @@ export function MoonCalendar({
   units: Units;
   now: number;
   onOpenDay: (i: number) => void;
+  /** Free plan: only this many days ahead open (user, 2026-12-11: free 30 days, Saltcast Local 12 months). */
+  freeDays?: number;
+  onLocked?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<Cell | null>(null);
@@ -56,7 +63,7 @@ export function MoonCalendar({
     const start = new Date(now + floridaOffset(now, spot.lon) * 1000);
     const y0 = start.getUTCFullYear();
     const m0 = start.getUTCMonth();
-    return Array.from({ length: 12 }, (_, k) => {
+    return Array.from({ length: freeDays ? 2 : 12 }, (_, k) => {
       const y = y0 + Math.floor((m0 + k) / 12);
       const m = (m0 + k) % 12;
       const count = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
@@ -68,7 +75,7 @@ export function MoonCalendar({
       });
       return { y, m, lead, cells };
     });
-  }, [now, spot.lon]);
+  }, [now, spot.lon, freeDays]);
 
   const today = localMidnight(now, floridaOffset(now, spot.lon));
 
@@ -101,7 +108,7 @@ export function MoonCalendar({
             />
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
-              Tap a day for its moon, bite times and tides. Big dots are full and new moons, which bring the strongest tides.
+              {freeDays ? `Free: the next ${freeDays} days. ` : ''}Tap a day for its moon, bite times and tides. Big dots are full and new moons, which bring the strongest tides.
             </ThemedText>
           )}
           {months.map((mo) => (
@@ -125,14 +132,15 @@ export function MoonCalendar({
                     const isToday = c.dayStart === today;
                     const on = picked?.dayStart === c.dayStart;
                     const past = c.dayStart < today;
+                    const locked = !!freeDays && c.dayStart >= today + freeDays * Day;
                     return (
                       <Pressable
                         key={c.date}
                         disabled={past}
-                        onPress={() => setPicked(c)}
+                        onPress={() => (locked ? onLocked?.() : setPicked(c))}
                         accessibilityRole="button"
                         accessibilityLabel={`${Months[mo.m]} ${c.date}: ${m.name}, ${m.pct}% lit`}
-                        style={[styles.cell, on && styles.cellOn, isToday && styles.cellToday, past && { opacity: 0.35 }]}>
+                        style={[styles.cell, on && styles.cellOn, isToday && styles.cellToday, (past || locked) && { opacity: 0.35 }]}>
                         <ThemedText type="small" style={{ fontSize: 12 }}>
                           {c.date}
                         </ThemedText>
@@ -144,6 +152,7 @@ export function MoonCalendar({
               ))}
             </Card>
           ))}
+          {freeDays ? <UnlockRow text={`The next 12 months of moon phases, bite times and tides with ${PlanName}`} onPress={onLocked} /> : null}
           <ThemedText type="small" themeColor="textSecondary">
             Moon and sun times are worked out on your phone and can be a few minutes off. Tides are NOAA predictions for {forecast.tideStation?.name ?? spot.tideStation.name}.
           </ThemedText>
