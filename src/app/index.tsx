@@ -312,6 +312,7 @@ export default function TodayScreen() {
             tides={forecast.tides}
             sel={sel}
             onSel={setSel}
+            onMoonCalendar={{ open: limits.score ? () => setCalOpen(true) : openPaywall, locked: !limits.score }}
           />
 
           {noSurf ? null : (

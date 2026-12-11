@@ -223,6 +223,7 @@ export function ForecastCharts({
   tides = [],
   sel: selProp,
   onSel,
+  onMoonCalendar,
 }: {
   hours: HourForecast[];
   units: Units;
@@ -233,6 +234,8 @@ export function ForecastCharts({
   /** Optional: the selected hour, shared with the hour strip. */
   sel?: number;
   onSel?: (i: number) => void;
+  /** Opens the 12-month moon calendar (Saltcast Local) or, for free users, the plan page. */
+  onMoonCalendar?: { open: () => void; locked: boolean };
 }) {
   const [selInner, setSelRaw] = useState(0);
   const sel = selProp ?? selInner;
@@ -367,6 +370,7 @@ export function ForecastCharts({
         days={moonDays}
         picked={moonDay}
         onPick={setMoonDay}
+        calendar={onMoonCalendar}
       />
     </>
   );
@@ -379,6 +383,7 @@ function MoonCard({
   days,
   picked,
   onPick,
+  calendar,
 }: {
   time: number;
   label: string;
@@ -386,6 +391,7 @@ function MoonCard({
   days: number[];
   picked: number | null;
   onPick: (ms: number) => void;
+  calendar?: { open: () => void; locked: boolean };
 }) {
   const m = moonInfo(time);
   return (
@@ -434,6 +440,18 @@ function MoonCard({
       <ThemedText type="small" themeColor="textSecondary">
         Tides swing the most around full and new moon. Tap a day, or move the chart marker.
       </ThemedText>
+      {calendar ? (
+        <Pressable
+          onPress={calendar.open}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.moonCal, calendar.locked && styles.moonCalLocked, pressed && { opacity: 0.8 }]}>
+          <Icon name={calendar.locked ? 'lock.fill' : 'calendar'} size={16} color={calendar.locked ? C.maybe : C.background} />
+          <ThemedText type="smallBold" style={{ flex: 1, color: calendar.locked ? C.text : C.background }}>
+            Moon calendar: the next 12 months{calendar.locked ? ' with Saltcast Local' : ''}
+          </ThemedText>
+          <Icon name="chevron.right" size={14} color={calendar.locked ? C.maybe : C.background} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -455,6 +473,8 @@ const styles = StyleSheet.create({
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 3, borderRadius: 2 },
   moonNow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  moonCal: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.accent },
+  moonCalLocked: { backgroundColor: C.backgroundSelected, borderWidth: 1, borderColor: C.maybe },
   moonDay: {
     alignItems: 'center',
     gap: 3,
