@@ -11,6 +11,8 @@ import { moonInfo } from '@/lib/moon';
 
 const Dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekday = (time: number, utcOffset: number) => Dow[new Date(time + utcOffset * 1000).getUTCDay()];
+/** Day and date, e.g. "Sat 13" (user, 2026-12-11: the 7-day views need dates). */
+const dayDate = (time: number, utcOffset: number) => `${weekday(time, utcOffset)} ${new Date(time + utcOffset * 1000).getUTCDate()}`;
 
 const C = Colors.dark;
 
@@ -128,7 +130,7 @@ function LineChart({
             if (label !== '12am' && (label !== '12pm' || n > 96)) return null;
             return (
               <SvgText key={'x' + i} x={x(i)} y={H - 6} fontSize={11} fill={C.textSecondary} textAnchor="middle">
-                {label === '12am' ? weekday(h.time, utcOffset) : 'noon'}
+                {label === '12am' ? dayDate(h.time, utcOffset) : 'noon'}
               </SvgText>
             );
           })}
@@ -281,7 +283,7 @@ export function ForecastCharts({
   const hasTide = tide.some((v) => v != null);
   const x = hours[Math.min(sel, hours.length - 1)];
   if (!x) return null;
-  const when = sel === 0 ? 'Now' : `${weekday(x.time, utcOffset)} ${clock(x.time, utcOffset)}`;
+  const when = sel === 0 ? 'Now' : `${dayDate(x.time, utcOffset)} ${clock(x.time, utcOffset)}`;
   const tv = tide[sel];
   const tPrev = tide[Math.max(0, sel - 1)];
   const tNext = tide[Math.min(tide.length - 1, sel + 1)];
