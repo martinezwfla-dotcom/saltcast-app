@@ -6,6 +6,8 @@ export type HourForecast = {
   time: number;
   isDay: boolean;
   airTemp: number | null;
+  /** Air temperature at the water point itself (offshore runs milder than the town), before the town temp replaces airTemp. */
+  pointAirTemp?: number | null;
   precipChance: number | null;
   weatherCode: number | null;
   /** Cloud cover, percent. Missing in forecasts cached by older versions. */
@@ -386,7 +388,11 @@ export async function fetchForecast(spot: Spot, water: Water = 'near'): Promise<
     };
   });
 
-  if (townTemps) for (const h of hours) h.airTemp = townTemps.get(h.time) ?? h.airTemp;
+  if (townTemps)
+    for (const h of hours) {
+      h.pointAirTemp = h.airTemp;
+      h.airTemp = townTemps.get(h.time) ?? h.airTemp;
+    }
 
   // Inshore: protected water, so the waves are wind chop and there is no ocean swell.
   if (water === 'inshore') {
