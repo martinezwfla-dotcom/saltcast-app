@@ -24,6 +24,18 @@ export function temperature(f: number | null, units: Units) {
   return units === 'metric' ? `${Math.round(((f - 32) * 5) / 9)}°C` : `${Math.round(f)}°F`;
 }
 
+/** Short temperature without the unit letter, for high/low pairs: "72°". */
+export function degrees(f: number | null | undefined, units: Units) {
+  if (f == null) return '--';
+  return `${Math.round(units === 'metric' ? ((f - 32) * 5) / 9 : f)}°`;
+}
+
+/** Today's high and low, "H 72° · L 58°", or '' when the forecast has no temperatures. */
+export function highLow(high: number | null | undefined, low: number | null | undefined, units: Units) {
+  if (high == null || low == null) return '';
+  return `H ${degrees(high, units)} · L ${degrees(low, units)}`;
+}
+
 /**
  * Times are shown in the spot's own time zone. Shifting by the spot's UTC offset and
  * reading UTC fields avoids depending on time zone support in the JS engine.

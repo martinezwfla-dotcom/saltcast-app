@@ -14,7 +14,7 @@ import type { Spot } from '@/data/spots';
 import type { DaySummary } from '@/lib/daily';
 import { TrendText } from '@/components/trend-text';
 import type { Forecast, HourForecast, TideEvent, Water } from '@/lib/forecast';
-import { clock, compass, dayLabel, height, hourSky, hourSymbol, temperature, weatherSymbol, weatherText, windSpeed, type Units } from '@/lib/format';
+import { clock, compass, dayLabel, height, highLow, hourSky, hourSymbol, temperature, weatherSymbol, weatherText, windSpeed, type Units } from '@/lib/format';
 import { rateHour, VerdictLabel, windRelation } from '@/lib/verdict';
 import { explainDays } from '@/lib/why';
 import type { Yesterday } from '@/lib/local-insights';
@@ -84,7 +84,21 @@ function MoonStat({ time, onCalendar }: { time: number; onCalendar?: () => void 
   );
 }
 
-export function ConditionsGrid({ hour, spot, units, onMoonCalendar }: { hour: HourForecast; spot: Spot; units: Units; onMoonCalendar?: () => void }) {
+export function ConditionsGrid({
+  hour,
+  spot,
+  units,
+  onMoonCalendar,
+  today,
+}: {
+  hour: HourForecast;
+  spot: Spot;
+  units: Units;
+  onMoonCalendar?: () => void;
+  /** Today's air temperature high and low (free for everyone, user 2026-12-11). */
+  today?: { high: number | null; low: number | null };
+}) {
+  const hl = today ? highLow(today.high, today.low, units) : '';
   const relation = hour.windDir != null ? windRelation(hour.windDir, spot.facing) : null;
   return (
     <TwoColumnGrid>
@@ -115,7 +129,7 @@ export function ConditionsGrid({ hour, spot, units, onMoonCalendar }: { hour: Ho
         icon={hourSymbol(hour)}
         label="Weather"
         value={temperature(hour.airTemp, units)}
-        detail={`${hourSky(hour) || weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
+        detail={`${hl ? `${hl}\n` : ''}${hourSky(hour) || weatherText(hour.weatherCode, hour.isDay)}${hour.precipChance != null ? `, ${hour.precipChance}% rain` : ''}`}
       />
       <MoonStat time={hour.time} onCalendar={onMoonCalendar} />
     </TwoColumnGrid>
