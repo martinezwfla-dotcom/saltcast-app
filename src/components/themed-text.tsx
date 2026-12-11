@@ -8,10 +8,22 @@ export type ThemedTextProps = TextProps & {
   themeColor?: ThemeColor;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+/**
+ * Biggest the iPhone text-size setting may grow app text (1.5 = 150%). Larger sizes still help, but past this
+ * the cards, buttons and popups no longer fit the screen. A screen can pass its own maxFontSizeMultiplier.
+ */
+export const MaxTextScale = 1.5;
+
+export function ThemedText({ style, type = 'default', themeColor, maxFontSizeMultiplier = MaxTextScale, ...rest }: ThemedTextProps) {
   const theme = useTheme();
 
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+  return (
+    <Text
+      style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      {...rest}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

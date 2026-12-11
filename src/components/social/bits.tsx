@@ -163,7 +163,7 @@ export function Btn({
 }
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor={C.textSecondary} {...props} style={[s.input, props.multiline && s.multi, props.style]} />;
+  return <TextInput placeholderTextColor={C.textSecondary} maxFontSizeMultiplier={1.5} {...props} style={[s.input, props.multiline && s.multi, props.style]} />;
 }
 
 export function Label({ children }: { children: ReactNode }) {

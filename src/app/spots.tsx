@@ -120,6 +120,7 @@ function PlaceSearch() {
           onChangeText={setQuery}
           onSubmitEditing={search}
           placeholder="Search any Florida beach or town"
+          maxFontSizeMultiplier={1.5}
           placeholderTextColor={C.textSecondary}
           returnKeyType="search"
           autoCorrect={false}

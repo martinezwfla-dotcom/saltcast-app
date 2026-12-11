@@ -462,6 +462,7 @@ function Field({
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={C.textSecondary}
+        maxFontSizeMultiplier={1.5}
         maxLength={max}
         style={styles.input}
         autoCapitalize={email || url ? 'none' : 'words'}

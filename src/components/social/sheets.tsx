@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui';
@@ -836,6 +837,8 @@ export function PostBody({
 /** Full-screen photos, swipe between them. */
 function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: number; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
+  // Measured outside the Modal: inside it the safe area reads as zero on iPhone.
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={st.viewer}>
@@ -844,11 +847,11 @@ function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: numb
             <Image key={ph} source={{ uri: photoUrl(ph) }} style={{ width, height }} contentFit="contain" />
           ))}
         </ScrollView>
-        <Pressable onPress={onClose} style={st.viewerX} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo">
+        <Pressable onPress={onClose} style={[st.viewerX, { top: Math.max(56, insets.top + 8) }]} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo">
           <Icon name="xmark" size={20} color="#fff" />
         </Pressable>
         {photos.length > 1 ? (
-          <ThemedText type="smallBold" style={st.viewerHint}>
+          <ThemedText type="smallBold" style={[st.viewerHint, { bottom: Math.max(48, insets.bottom + 16) }]}>
             Swipe for more photos
           </ThemedText>
         ) : null}
