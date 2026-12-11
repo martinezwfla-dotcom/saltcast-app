@@ -33,6 +33,7 @@ import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
 import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
+import { FishingLine } from '@/components/fishing-line';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -174,7 +175,11 @@ export default function TodayScreen() {
             {activityId === 'surfing' && !noSurf ? (
               <SurfQualityLine hour={hour} spot={spot} tides={forecast.tides} unlocked={limits.score} onLocked={openPaywall} />
             ) : null}
-            {activityId !== 'surfing' && !limits.score ? <LocalTeaser activityId={activityId} onPress={openPaywall} /> : null}
+            {/* Fishing: tide, bite time and (Saltcast Local) what's biting and where, by water and time of day (user, 2026-12-11). */}
+            {activityId === 'fishing' ? (
+              <FishingLine forecast={forecast} index={index} spot={spot} water={water} now={now} unlocked={limits.score} onLocked={openPaywall} />
+            ) : null}
+            {activityId !== 'surfing' && activityId !== 'fishing' && !limits.score ? <LocalTeaser activityId={activityId} onPress={openPaywall} /> : null}
             {noSurf ? null : (
             <View style={styles.nowLine}>
               <SkyIcon kind={hourKind(hour)} size={26} />
