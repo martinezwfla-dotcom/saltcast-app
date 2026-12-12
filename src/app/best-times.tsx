@@ -37,7 +37,14 @@ export default function BestTimesScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={Colors.dark.accent} />}>
-      <Header title="Best windows" subtitle={`${span[0].toUpperCase()}${span.slice(1)} at ${spot.name}`} />
+      <Header title="Best windows" subtitle={`${span[0].toUpperCase()}${span.slice(1)}`} />
+      {/* The town, big and clear, so it's obvious which place these windows are for (user, 2026-12-12). */}
+      <View style={styles.town}>
+        <Icon name="mappin.and.ellipse" size={18} color={Colors.dark.accent} />
+        <ThemedText style={styles.townName} numberOfLines={2}>
+          {spot.name}
+        </ThemedText>
+      </View>
       <ActivityPicker value={activityId} onChange={setActivity} />
       <WaterPicker value={chosenWater} onChange={setWater} activityId={activityId} />
 
@@ -117,6 +124,8 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingVertical: Spacing.five },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { fontSize: 17, lineHeight: 22, fontWeight: 700 },
+  town: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: -Spacing.two },
+  townName: { flex: 1, minWidth: 0, fontSize: 22, lineHeight: 28, fontWeight: 700, color: Colors.dark.accent },
   detail: { gap: 6, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.dark.border },
   hourRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   hourTime: { width: 48 },
