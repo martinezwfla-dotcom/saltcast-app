@@ -99,19 +99,24 @@ export function FloridaMap({
       ring.setValue(0);
     };
   }, [pulse, still, focused, breathe, ring]);
-  const [drift] = useState(() => new Animated.Value(0));
+  // Three clocks at different speeds, so the wind particles never move in lockstep (like the Live wind map).
+  const [c1] = useState(() => new Animated.Value(0));
+  const [c2] = useState(() => new Animated.Value(0));
+  const [c3] = useState(() => new Animated.Value(0));
   const moving = pulse && !still && focused;
-  // Stronger wind blows faster; bigger seas roll a little slower.
-  const windMs = wind != null ? Math.max(1800, 5200 - wind * 150) : 4000;
+  // One trip across a particle's path; stronger wind flows faster.
+  const windMs = wind != null ? Math.max(1400, 4200 - wind * 120) : 3200;
   useEffect(() => {
     if (!moving) return;
-    const a = Animated.loop(Animated.timing(drift, { toValue: 1, duration: windMs, easing: Easing.linear, useNativeDriver: true }));
-    a.start();
+    const loops = [c1, c2, c3].map((c, i) =>
+      Animated.loop(Animated.timing(c, { toValue: 1, duration: windMs * [1, 1.27, 1.61][i], easing: Easing.linear, useNativeDriver: true })),
+    );
+    loops.forEach((l) => l.start());
     return () => {
-      a.stop();
-      drift.setValue(0.5);
+      loops.forEach((l) => l.stop());
+      [c1, c2, c3].forEach((c) => c.setValue(0.5));
     };
-  }, [moving, windMs, drift]);
+  }, [moving, windMs, c1, c2, c3]);
   const s = width / W;
   const height = H * s;
   const here = lat != null && lon != null ? { cx: x(lon, s), cy: y(lat, s) } : null;
@@ -129,7 +134,7 @@ export function FloridaMap({
         ) : null}
       </Svg>
       </Animated.View>
-      {wind != null && windDir != null && wind >= 2 ? <WindFlow width={width} height={height} wind={wind} windDir={windDir} t={drift} color={color} /> : null}
+      {wind != null && windDir != null && wind >= 2 ? <WindFlow width={width} height={height} wind={wind} windDir={windDir} clocks={[c1, c2, c3]} color={color} /> : null}
       {pulse && here ? (
         <Animated.View
           style={{
@@ -151,44 +156,62 @@ export function FloridaMap({
 }
 
 /**
- * Live-wind-map style flow (user, 2026-12-12): thin streaks with a fading tail drift across the whole map the way
- * the wind is blowing (from windDir toward windDir + 180). Same direction everywhere, so it reads as "the wind
- * today" without being busy. More streaks and a faster drift as the wind picks up. One shared clock t (0 to 1);
- * each streak runs on its own offset of it so they don't move in lockstep.
+ * Live-wind-map style flow (user, 2026-12-12: "moving and look live like in our wind map"): many thin particles
+ * with fading trails stream across the whole state the way the wind blows (from windDir toward windDir + 180),
+ * each on a long path, at three speeds and staggered starts, so the flow looks continuous. More particles, longer
+ * trails and a faster flow as the wind picks up. Native-driver transforms and opacity only.
  */
-function WindFlow({ width, height, wind, windDir, t, color }: { width: number; height: number; wind: number; windDir: number; t: Animated.Value; color: string }) {
+function WindFlow({
+  width,
+  height,
+  wind,
+  windDir,
+  clocks,
+  color,
+}: {
+  width: number;
+  height: number;
+  wind: number;
+  windDir: number;
+  clocks: Animated.Value[];
+  color: string;
+}) {
   const id = useGid('flow');
-  const n = wind < 6 ? 8 : wind < 12 ? 12 : wind < 18 ? 16 : 20;
-  const len = Math.min(26 + wind * 1.6, 60);
-  const travel = 46;
+  const n = wind < 6 ? 18 : wind < 12 ? 26 : wind < 18 ? 34 : 42;
+  const trail = Math.min(14 + wind * 1.3, 40);
+  const path = 150; // px each particle travels before it fades and starts again
   const rot = `${(windDir + 180 - 90 + 360) % 360}deg`;
-  const streaks = Array.from({ length: n }, (_, i) => {
-    // Fixed scatter (golden-ratio steps) so streaks spread evenly and don't jump on re-render.
-    const fx = (i * 0.618034 + 0.13) % 1;
-    const fy = (i * 0.381966 + 0.29) % 1;
-    return { x: fx * width, y: fy * height, phase: (i * 0.437) % 1 };
+  const parts = Array.from({ length: n }, (_, i) => {
+    // Fixed even scatter (R2 low-discrepancy sequence), so particles spread out, never clump, and don't jump on re-render.
+    const fx = (0.5 + i * 0.7548777) % 1;
+    const fy = (0.5 + i * 0.5698403) % 1;
+    return { x: fx * width, y: fy * height, phase: (i * 0.618034) % 1, clock: clocks[i % clocks.length], len: trail * (0.7 + ((i * 0.37) % 0.6)) };
   });
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
-      {streaks.map((st, i) => {
-        const p = Animated.modulo(Animated.add(t, st.phase), 1);
+      {parts.map((pt, i) => {
+        const p = Animated.modulo(Animated.add(pt.clock, pt.phase), 1);
         return (
-          <View key={i} style={{ position: 'absolute', left: st.x - len / 2, top: st.y - 3, width: len, height: 6, transform: [{ rotate: rot }] }}>
+          <View
+            key={i}
+            style={{ position: 'absolute', left: pt.x - path / 2, top: pt.y - 3, width: path, height: 6, transform: [{ rotate: rot }] }}
+          >
             <Animated.View
               style={{
-                opacity: p.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-                transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [-travel / 2, travel / 2] }) }],
+                width: pt.len,
+                opacity: p.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, path - pt.len] }) }],
               }}
             >
-              <Svg width={len} height={6}>
+              <Svg width={pt.len} height={6}>
                 <Defs>
                   {/* userSpaceOnUse: a flat line has a zero-height box, so a bounding-box gradient would paint nothing. */}
-                  <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={3} x2={len} y2={3}>
+                  <LinearGradient id={`${id}${i}`} gradientUnits="userSpaceOnUse" x1={0} y1={3} x2={pt.len} y2={3}>
                     <Stop offset="0" stopColor={color} stopOpacity={0} />
-                    <Stop offset="1" stopColor={color} stopOpacity={0.7} />
+                    <Stop offset="1" stopColor={color} stopOpacity={0.75} />
                   </LinearGradient>
                 </Defs>
-                <Path d={`M1 3H${len - 2}`} stroke={`url(#${id})`} strokeWidth={1.8} strokeLinecap="round" />
+                <Path d={`M1 3H${pt.len - 1.5}`} stroke={`url(#${id}${i})`} strokeWidth={1.7} strokeLinecap="round" />
               </Svg>
             </Animated.View>
           </View>
