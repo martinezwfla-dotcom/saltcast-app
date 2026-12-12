@@ -107,10 +107,10 @@ export const DefaultSpotId = 'cocoa-beach';
 
 /**
  * Spots with no known surf break: surfing isn't rated there ("Not a surf spot"), they stay off the map's surf
- * pins and get no surf alerts. Same list as the website: the Keys (the reef stops the swell), Boca Grande and
- * Cedar Key (Big Bend, no surf).
+ * pins and get no surf alerts. Same list as the website: the Keys (the reef stops the swell) and Cedar Key
+ * (Big Bend, no surf). Boca Grande gets Gulf surf like Clearwater and Naples, so it is rated (beach faces 255).
  */
-const NoSurfIds = new Set(['key-largo', 'islamorada', 'marathon', 'key-west', 'boca-grande', 'cedar-key']);
+const NoSurfIds = new Set(['key-largo', 'islamorada', 'marathon', 'key-west', 'cedar-key']);
 
 /** Same rule as the website's surfGuess(): where a searched place can be rated for surf. */
 function surfGuess(lat: number, lon: number) {
@@ -120,7 +120,8 @@ function surfGuess(lat: number, lon: number) {
   if (lat >= 28 && lon < -82.4 && lon >= -84.7) return false; // Big Bend, Dunedin to Carrabelle
   if (lat > 29.69 && lon > -85.1 && lon < -84.7) return false; // Apalachicola Bay, behind St. George Island
   if (lat >= 27.55 && lat <= 28.05 && lon > -82.72 && lon < -82.3) return false; // inside Tampa Bay
-  if (lat >= 26.5 && lat <= 27.05 && lon > -82.27 && lon < -81.6) return false; // Charlotte Harbor, Fort Myers, Pine Island
+  // Charlotte Harbor, Fort Myers, Pine Island; but Gasparilla Island (Boca Grande) and Cayo Costa Gulf beaches get surf
+  if (lat >= 26.5 && lat <= 27.05 && lon > -82.27 && lon < -81.6 && !(lat < 26.8 && lon <= -82.24)) return false;
   return true;
 }
 
