@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 /**
  * A faint outline of Florida with the spot marked, drawn behind the "right now" panel on the Today rating card
@@ -52,8 +52,6 @@ export function FloridaMap({
   pulse = false,
   wind,
   windDir,
-  seas,
-  facing,
   style,
 }: {
   width: number;
@@ -64,12 +62,9 @@ export function FloridaMap({
   fill?: number;
   stroke?: number;
   pulse?: boolean;
-  /** Wind speed (kt) and the direction it blows FROM (deg): animated streaks blowing across the spot. */
+  /** Wind speed (kt) and the direction it blows FROM (deg): a gentle wind-map flow across the whole state. */
   wind?: number | null;
   windDir?: number | null;
-  /** Seas (ft) and the way the beach faces (deg): wave lines rolling in from open water. */
-  seas?: number | null;
-  facing?: number;
   style?: ViewStyle;
 }) {
   const focused = useIsFocused();
@@ -105,23 +100,18 @@ export function FloridaMap({
     };
   }, [pulse, still, focused, breathe, ring]);
   const [drift] = useState(() => new Animated.Value(0));
-  const [roll] = useState(() => new Animated.Value(0));
   const moving = pulse && !still && focused;
   // Stronger wind blows faster; bigger seas roll a little slower.
-  const windMs = wind != null ? Math.max(900, 2600 - wind * 70) : 2000;
+  const windMs = wind != null ? Math.max(1800, 5200 - wind * 150) : 4000;
   useEffect(() => {
     if (!moving) return;
     const a = Animated.loop(Animated.timing(drift, { toValue: 1, duration: windMs, easing: Easing.linear, useNativeDriver: true }));
-    const b = Animated.loop(Animated.timing(roll, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
     a.start();
-    b.start();
     return () => {
       a.stop();
-      b.stop();
       drift.setValue(0.5);
-      roll.setValue(0.5);
     };
-  }, [moving, windMs, drift, roll]);
+  }, [moving, windMs, drift]);
   const s = width / W;
   const height = H * s;
   const here = lat != null && lon != null ? { cx: x(lon, s), cy: y(lat, s) } : null;
@@ -139,8 +129,7 @@ export function FloridaMap({
         ) : null}
       </Svg>
       </Animated.View>
-      {here && wind != null && windDir != null && wind >= 3 ? <WindStreaks cx={here.cx} cy={here.cy} wind={wind} windDir={windDir} t={drift} color={color} /> : null}
-      {here && seas != null && facing != null ? <WaveLines cx={here.cx} cy={here.cy} seas={seas} facing={facing} t={roll} color={color} /> : null}
+      {wind != null && windDir != null && wind >= 2 ? <WindFlow width={width} height={height} wind={wind} windDir={windDir} t={drift} color={color} /> : null}
       {pulse && here ? (
         <Animated.View
           style={{
@@ -162,76 +151,54 @@ export function FloridaMap({
 }
 
 /**
- * Wind streaks across the spot, pointing the way the wind blows (from windDir toward windDir + 180). More and
- * longer streaks as the wind picks up. t runs 0 to 1 over and over: the streaks slide downwind and fade.
+ * Live-wind-map style flow (user, 2026-12-12): thin streaks with a fading tail drift across the whole map the way
+ * the wind is blowing (from windDir toward windDir + 180). Same direction everywhere, so it reads as "the wind
+ * today" without being busy. More streaks and a faster drift as the wind picks up. One shared clock t (0 to 1);
+ * each streak runs on its own offset of it so they don't move in lockstep.
  */
-function WindStreaks({ cx, cy, wind, windDir, t, color }: { cx: number; cy: number; wind: number; windDir: number; t: Animated.Value; color: string }) {
-  const n = wind < 8 ? 2 : wind < 15 ? 3 : 4;
-  const len = Math.min(16 + wind * 1.4, 44);
-  const box = 120;
-  // Screen angle: a bearing of 90° (east) is +x, so rotate by bearing - 90.
+function WindFlow({ width, height, wind, windDir, t, color }: { width: number; height: number; wind: number; windDir: number; t: Animated.Value; color: string }) {
+  const id = useGid('flow');
+  const n = wind < 6 ? 8 : wind < 12 ? 12 : wind < 18 ? 16 : 20;
+  const len = Math.min(26 + wind * 1.6, 60);
+  const travel = 46;
   const rot = `${(windDir + 180 - 90 + 360) % 360}deg`;
-  const lines = Array.from({ length: n }, (_, i) => ({ y: box / 2 - 18 + (i * 36) / Math.max(n - 1, 1), x: 18 + ((i * 23) % 30) }));
+  const streaks = Array.from({ length: n }, (_, i) => {
+    // Fixed scatter (golden-ratio steps) so streaks spread evenly and don't jump on re-render.
+    const fx = (i * 0.618034 + 0.13) % 1;
+    const fy = (i * 0.381966 + 0.29) % 1;
+    return { x: fx * width, y: fy * height, phase: (i * 0.437) % 1 };
+  });
   return (
-    <View style={{ position: 'absolute', left: cx - box / 2, top: cy - box / 2, width: box, height: box, transform: [{ rotate: rot }] }}>
-      <Animated.View
-        style={{
-          opacity: t.interpolate({ inputRange: [0, 0.2, 0.75, 1], outputRange: [0.3, 0.95, 0.95, 0.3] }),
-          transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-22, 22] }) }],
-        }}
-      >
-        <Svg width={box} height={box}>
-          {lines.map((l, i) => (
-            <Path
-              key={i}
-              d={`M${l.x} ${l.y}h${len}m-7 -4l7 4l-7 4`}
-              stroke={color}
-              strokeOpacity={0.85}
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          ))}
-        </Svg>
-      </Animated.View>
+    <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+      {streaks.map((st, i) => {
+        const p = Animated.modulo(Animated.add(t, st.phase), 1);
+        return (
+          <View key={i} style={{ position: 'absolute', left: st.x - len / 2, top: st.y - 3, width: len, height: 6, transform: [{ rotate: rot }] }}>
+            <Animated.View
+              style={{
+                opacity: p.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [-travel / 2, travel / 2] }) }],
+              }}
+            >
+              <Svg width={len} height={6}>
+                <Defs>
+                  {/* userSpaceOnUse: a flat line has a zero-height box, so a bounding-box gradient would paint nothing. */}
+                  <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={3} x2={len} y2={3}>
+                    <Stop offset="0" stopColor={color} stopOpacity={0} />
+                    <Stop offset="1" stopColor={color} stopOpacity={0.7} />
+                  </LinearGradient>
+                </Defs>
+                <Path d={`M1 3H${len - 2}`} stroke={`url(#${id})`} strokeWidth={1.8} strokeLinecap="round" />
+              </Svg>
+            </Animated.View>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/**
- * Wave lines off the beach, out toward open water (the way the beach faces), rolling in toward the spot.
- * One line under 1 ft, two under 2.5 ft, three above; taller swells for bigger seas.
- */
-function WaveLines({ cx, cy, seas, facing, t, color }: { cx: number; cy: number; seas: number; facing: number; t: Animated.Value; color: string }) {
-  const n = seas < 1 ? 1 : seas < 2.5 ? 2 : 3;
-  const amp = Math.min(1.5 + seas * 0.9, 5);
-  const w = 56;
-  const box = 70;
-  const out = 30; // px from the spot toward open water
-  const r = (facing * Math.PI) / 180;
-  const ox = cx + Math.sin(r) * out;
-  const oy = cy - Math.cos(r) * out;
-  const wave = (y: number) => {
-    let d = `M${(box - w) / 2} ${y}`;
-    for (let i = 0; i < 4; i++) d += `q${w / 8} ${i % 2 ? amp : -amp} ${w / 4} 0`;
-    return d;
-  };
-  return (
-    <View style={{ position: 'absolute', left: ox - box / 2, top: oy - box / 2, width: box, height: box, transform: [{ rotate: `${facing}deg` }] }}>
-      <Animated.View
-        style={{
-          opacity: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55] }),
-          // In this box "down" points back at the beach, so the lines roll in toward the spot.
-          transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-5, 5] }) }],
-        }}
-      >
-        <Svg width={box} height={box}>
-          {Array.from({ length: n }, (_, i) => (
-            <Path key={i} d={wave(box / 2 - 12 + i * 11)} stroke={color} strokeOpacity={0.8 - i * 0.18} strokeWidth={1.8} strokeLinecap="round" fill="none" />
-          ))}
-        </Svg>
-      </Animated.View>
-    </View>
-  );
+/** A gradient id unique to this drawing (several Svgs can share a page on the web preview). */
+function useGid(name: string) {
+  return name + useId().replace(/[^a-zA-Z0-9]/g, '');
 }

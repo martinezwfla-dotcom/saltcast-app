@@ -11,23 +11,21 @@ const C = Colors.dark;
 
 /**
  * Today rating card, every activity (user, 2026-12-11): the "right now" details with a faint Florida behind them,
- * the spot marked and gently pulsing, live wind streaks and wave lines at the spot (user, 2026-12-12). No box around it ("so it's not blocky"); the outline is faint enough to keep
+ * the spot marked and gently pulsing, and a gentle live-wind-map style flow in today's wind direction (user, 2026-12-12). No box around it ("so it's not blocky"); the outline is faint enough to keep
  * the text readable over the weather animation.
  */
 export function NowPanel({ title, sub, spot, hour, children }: { title: string; sub: string; spot: Spot; hour?: HourForecast; children: ReactNode }) {
   return (
     <View style={styles.wrap}>
       <FloridaMap
-        width={300}
+        width={360}
         lat={spot.lat}
         lon={spot.lon}
-        fill={0.1}
-        stroke={0.42}
+        fill={0.14}
+        stroke={0.55}
         pulse
         wind={hour?.wind}
         windDir={hour?.windDir}
-        seas={hour?.waveHeight}
-        facing={spot.facing}
         style={styles.map}
       />
       <View style={styles.head}>
@@ -45,7 +43,7 @@ export function NowPanel({ title, sub, spot, hour, children }: { title: string; 
 
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', gap: 10 },
-  map: { position: 'absolute', right: -8, top: -30 },
+  map: { position: 'absolute', right: -14, top: -44 },
   head: { gap: 1 },
   title: { color: C.accent, letterSpacing: 1.2, fontSize: 12 },
 });
