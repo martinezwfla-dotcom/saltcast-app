@@ -5,27 +5,24 @@ import { FloridaMap } from '@/components/florida-map';
 import { ThemedText } from '@/components/themed-text';
 import { Colors } from '@/constants/theme';
 import type { Spot } from '@/data/spots';
-import type { HourForecast } from '@/lib/forecast';
 
 const C = Colors.dark;
 
 /**
  * Today rating card, every activity (user, 2026-12-11): the "right now" details with a faint Florida behind them,
- * the spot marked and gently pulsing, and a gentle live-wind-map style flow in today's wind direction (user, 2026-12-12). No box around it ("so it's not blocky"); the outline is faint enough to keep
+ * the spot marked and gently pulsing. Wind streaks were tried and dropped: they read as rain (user, 2026-12-12). No box around it ("so it's not blocky"); the outline is faint enough to keep
  * the text readable over the weather animation.
  */
-export function NowPanel({ title, sub, spot, hour, children }: { title: string; sub: string; spot: Spot; hour?: HourForecast; children: ReactNode }) {
+export function NowPanel({ title, sub, spot, children }: { title: string; sub: string; spot: Spot; children: ReactNode }) {
   return (
     <View style={styles.wrap}>
       <FloridaMap
         width={360}
         lat={spot.lat}
         lon={spot.lon}
-        fill={0.14}
-        stroke={0.55}
+        fill={0.16}
+        stroke={0.6}
         pulse
-        wind={hour?.wind}
-        windDir={hour?.windDir}
         style={styles.map}
       />
       <View style={styles.head}>

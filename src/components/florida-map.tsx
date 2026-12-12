@@ -1,12 +1,12 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 /**
  * A faint outline of Florida with the spot marked, drawn behind the "right now" panel on the Today rating card
  * (user, 2026-12-11: "the state of Florida in the background"). Simplified coastline (about 80 points), drawn on
- * the phone, no data needed. With pulse (user, 2026-12-11: "maybe it's pulsing"), the state slowly breathes and a ring
+ * the phone, no data needed. With pulse (user, 2026-12-11/12), the state slowly pulses lighter and darker and a ring
  * ripples out from the spot: native-driver opacity/scale only, paused off the Today tab and still with Reduce Motion.
  */
 
@@ -50,8 +50,6 @@ export function FloridaMap({
   fill = 0.07,
   stroke = 0.28,
   pulse = false,
-  wind,
-  windDir,
   style,
 }: {
   width: number;
@@ -62,9 +60,6 @@ export function FloridaMap({
   fill?: number;
   stroke?: number;
   pulse?: boolean;
-  /** Wind speed (kt) and the direction it blows FROM (deg): a gentle wind-map flow across the whole state. */
-  wind?: number | null;
-  windDir?: number | null;
   style?: ViewStyle;
 }) {
   const focused = useIsFocused();
@@ -80,8 +75,8 @@ export function FloridaMap({
     if (!pulse || still || !focused) return;
     const slow = Animated.loop(
       Animated.sequence([
-        Animated.timing(breathe, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(breathe, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breathe, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breathe, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
       ]),
     );
     const ripple = Animated.loop(
@@ -99,30 +94,12 @@ export function FloridaMap({
       ring.setValue(0);
     };
   }, [pulse, still, focused, breathe, ring]);
-  // Three clocks at different speeds, so the wind particles never move in lockstep (like the Live wind map).
-  const [c1] = useState(() => new Animated.Value(0));
-  const [c2] = useState(() => new Animated.Value(0));
-  const [c3] = useState(() => new Animated.Value(0));
-  const moving = pulse && !still && focused;
-  // One trip across a particle's path; stronger wind flows faster.
-  const windMs = wind != null ? Math.max(1400, 4200 - wind * 120) : 3200;
-  useEffect(() => {
-    if (!moving) return;
-    const loops = [c1, c2, c3].map((c, i) =>
-      Animated.loop(Animated.timing(c, { toValue: 1, duration: windMs * [1, 1.27, 1.61][i], easing: Easing.linear, useNativeDriver: true })),
-    );
-    loops.forEach((l) => l.start());
-    return () => {
-      loops.forEach((l) => l.stop());
-      [c1, c2, c3].forEach((c) => c.setValue(0.5));
-    };
-  }, [moving, windMs, c1, c2, c3]);
   const s = width / W;
   const height = H * s;
   const here = lat != null && lon != null ? { cx: x(lon, s), cy: y(lat, s) } : null;
   return (
     <View pointerEvents="none" style={style} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View style={pulse ? { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) } : null}>
+      <Animated.View style={pulse ? { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) } : null}>
       <Svg width={width} height={height}>
         <Path d={path(MAIN, s, true)} fill={color} fillOpacity={fill} stroke={color} strokeOpacity={stroke} strokeWidth={1.2} strokeLinejoin="round" />
         <Path d={path(KEYS, s, false)} fill="none" stroke={color} strokeOpacity={stroke} strokeWidth={1.6} strokeLinecap="round" />
@@ -134,7 +111,6 @@ export function FloridaMap({
         ) : null}
       </Svg>
       </Animated.View>
-      {wind != null && windDir != null && wind >= 2 ? <WindFlow width={width} height={height} wind={wind} windDir={windDir} clocks={[c1, c2, c3]} color={color} /> : null}
       {pulse && here ? (
         <Animated.View
           style={{
@@ -153,75 +129,4 @@ export function FloridaMap({
       ) : null}
     </View>
   );
-}
-
-/**
- * Live-wind-map style flow (user, 2026-12-12: "moving and look live like in our wind map"): many thin particles
- * with fading trails stream across the whole state the way the wind blows (from windDir toward windDir + 180),
- * each on a long path, at three speeds and staggered starts, so the flow looks continuous. More particles, longer
- * trails and a faster flow as the wind picks up. Native-driver transforms and opacity only.
- */
-function WindFlow({
-  width,
-  height,
-  wind,
-  windDir,
-  clocks,
-  color,
-}: {
-  width: number;
-  height: number;
-  wind: number;
-  windDir: number;
-  clocks: Animated.Value[];
-  color: string;
-}) {
-  const id = useGid('flow');
-  const n = wind < 6 ? 18 : wind < 12 ? 26 : wind < 18 ? 34 : 42;
-  const trail = Math.min(14 + wind * 1.3, 40);
-  const path = 150; // px each particle travels before it fades and starts again
-  const rot = `${(windDir + 180 - 90 + 360) % 360}deg`;
-  const parts = Array.from({ length: n }, (_, i) => {
-    // Fixed even scatter (R2 low-discrepancy sequence), so particles spread out, never clump, and don't jump on re-render.
-    const fx = (0.5 + i * 0.7548777) % 1;
-    const fy = (0.5 + i * 0.5698403) % 1;
-    return { x: fx * width, y: fy * height, phase: (i * 0.618034) % 1, clock: clocks[i % clocks.length], len: trail * (0.7 + ((i * 0.37) % 0.6)) };
-  });
-  return (
-    <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
-      {parts.map((pt, i) => {
-        const p = Animated.modulo(Animated.add(pt.clock, pt.phase), 1);
-        return (
-          <View
-            key={i}
-            style={{ position: 'absolute', left: pt.x - path / 2, top: pt.y - 3, width: path, height: 6, transform: [{ rotate: rot }] }}
-          >
-            <Animated.View
-              style={{
-                width: pt.len,
-                opacity: p.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-                transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, path - pt.len] }) }],
-              }}
-            >
-              <Svg width={pt.len} height={6}>
-                <Defs>
-                  {/* userSpaceOnUse: a flat line has a zero-height box, so a bounding-box gradient would paint nothing. */}
-                  <LinearGradient id={`${id}${i}`} gradientUnits="userSpaceOnUse" x1={0} y1={3} x2={pt.len} y2={3}>
-                    <Stop offset="0" stopColor={color} stopOpacity={0} />
-                    <Stop offset="1" stopColor={color} stopOpacity={0.75} />
-                  </LinearGradient>
-                </Defs>
-                <Path d={`M1 3H${pt.len - 1.5}`} stroke={`url(#${id}${i})`} strokeWidth={1.7} strokeLinecap="round" />
-              </Svg>
-            </Animated.View>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/** A gradient id unique to this drawing (several Svgs can share a page on the web preview). */
-function useGid(name: string) {
-  return name + useId().replace(/[^a-zA-Z0-9]/g, '');
 }
