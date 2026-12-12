@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 
@@ -26,6 +26,7 @@ import { nowLine, skyNow } from '@/lib/why';
 import { HourDetailCard, LocalPitch, SwellStrip } from '@/components/local-extras';
 import { MoonCalendar } from '@/components/moon-calendar';
 import { nextFavorable, useYesterday } from '@/lib/local-insights';
+import { localMidnight, sunTimes } from '@/lib/astro';
 import { currentHourIndex, waterFor, WaterLabels } from '@/lib/forecast';
 import { clock, compass, dayLabel, degrees, height, temperature, timeRange, windSpeed } from '@/lib/format';
 import { nearestArea } from '@/data/local';
@@ -62,7 +63,16 @@ export default function TodayScreen() {
   const { spot, now: tropical } = useTropical(baseSpot, now);
 
   const index = forecast ? currentHourIndex(forecast, now) : 0;
-  const hour = forecast?.hours[index];
+  // The forecast's day/night flag is per hour (the sunrise hour counts as night), so the card goes by the real
+  // sunrise and sunset right now instead.
+  const hour = useMemo(() => {
+    const h = forecast?.hours[index];
+    if (!h || !forecast) return h;
+    const st = sunTimes(localMidnight(now, forecast.utcOffset), spot.lat, spot.lon);
+    if (st.rise == null || st.set == null) return h;
+    const up = now >= st.rise && now < st.set;
+    return up === h.isDay ? h : { ...h, isDay: up };
+  }, [forecast, index, now, spot.lat, spot.lon]);
   const rating = hour ? rateHour(hour, activity, spot) : undefined;
   // Surfing at a town with no surf break: no rating, a note and the closest surf spot instead.
   const noSurf = notSurfSpot(activityId, spot);
