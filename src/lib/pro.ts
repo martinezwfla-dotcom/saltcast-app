@@ -104,8 +104,14 @@ export const LocalLimits: PlanLimits = {
 };
 
 export function limitsFor(isPro: boolean): PlanLimits {
-  return isPro ? LocalLimits : FreeLimits;
+  if (isPro) return LocalLimits;
+  // Free-only release: every one of the 5 days opens (user, 2026-12-12: "only tomorrow expands"), since there is no
+  // Saltcast Local to point to. Back to the 48-hour rule when ShowLocal is true.
+  return ShowLocal ? FreeLimits : FreeOnlyLimits;
 }
+
+/** The free plan while Saltcast Local is hidden: same as FreeLimits, but all forecast days open hour by hour. */
+export const FreeOnlyLimits: PlanLimits = { ...FreeLimits, hourlyDays: FreeLimits.forecastDays };
 
 /**
  * Preview builds only (no store key yet): "Test as a free user" turns the preview off on this phone,
