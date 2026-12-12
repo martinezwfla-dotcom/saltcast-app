@@ -55,13 +55,14 @@ export function clock(time: number, utcOffset: number) {
   return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, '0')}${suffix}`;
 }
 
-export function dayLabel(time: number, utcOffset: number, now: number) {
+/** "Today", "Tomorrow" or the weekday. `tomorrow: false` names tomorrow by its weekday, as the 5-day list does (user, 2026-12-12). */
+export function dayLabel(time: number, utcOffset: number, now: number, { tomorrow = true }: { tomorrow?: boolean } = {}) {
   const d = shifted(time, utcOffset);
   const today = shifted(now, utcOffset);
   const dayIndex = (x: Date) => Math.floor(x.getTime() / 86400000);
   const diff = dayIndex(d) - dayIndex(today);
   if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
+  if (diff === 1 && tomorrow) return 'Tomorrow';
   return Days[d.getUTCDay()];
 }
 

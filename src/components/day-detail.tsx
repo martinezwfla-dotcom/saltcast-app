@@ -165,7 +165,7 @@ function Body({
         <View style={styles.hero}>
           {kind ? <SkyIcon kind={kind} size={56} /> : null}
           <View style={{ flex: 1 }}>
-            <ThemedText style={styles.dayTitle}>{dayLabel(d.time, forecast.utcOffset, now)}</ThemedText>
+            <ThemedText style={styles.dayTitle}>{dayLabel(d.time, forecast.utcOffset, now, { tomorrow: false })}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {spot.name} · {weatherText(d.weatherCode)}
             </ThemedText>

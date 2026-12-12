@@ -364,7 +364,7 @@ export function DailyForecast({
             style={({ pressed }) => [styles.dayBlock, i > 0 && styles.dayDivider, pressed && styles.dayPressed]}>
             <View style={styles.dayRow}>
               <View style={styles.dayName}>
-                <ThemedText type="smallBold">{dayLabel(d.time, utcOffset, now)}</ThemedText>
+                <ThemedText type="smallBold">{dayLabel(d.time, utcOffset, now, { tomorrow: false })}</ThemedText>
                 {/* The date under the day name (user, 2026-12-11), e.g. "Dec 12". */}
                 <ThemedText type="small" themeColor="textSecondary">
                   {new Date(d.time + utcOffset * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}

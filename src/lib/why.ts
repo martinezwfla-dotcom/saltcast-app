@@ -89,7 +89,7 @@ export function explainDays(
   return days.map((d, i) => {
     if (!d.verdict) return null;
     const prev = i > 0 && days[i - 1].verdict ? days[i - 1] : undefined;
-    const prevName = prev ? dayLabel(prev.time, utcOffset, now) : '';
+    const prevName = prev ? dayLabel(prev.time, utcOffset, now, { tomorrow: false }) : '';
     const pName = prevName === 'Today' || prevName === 'Tomorrow' ? prevName.toLowerCase() : prevName;
     const wind =
       d.windMin != null && d.windMax != null && Math.round(d.windMin) !== Math.round(d.windMax)
