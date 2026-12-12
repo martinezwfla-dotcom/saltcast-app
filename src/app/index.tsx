@@ -183,7 +183,7 @@ export default function TodayScreen() {
               </View>
             </View>
             {/* The "right now" details in one glass panel with Florida and the spot behind them, every activity (user, 2026-12-11). */}
-            <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`} spot={spot}>
+            <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`} spot={spot} hour={hour}>
             {noSurf ? <NoSurfNote spot={spot} /> : null}
             {/* Surfing: how good the waves are right now (Saltcast Local; free users see a locked teaser). */}
             {activityId === 'surfing' && !noSurf ? (
