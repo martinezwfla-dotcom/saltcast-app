@@ -20,7 +20,7 @@ import {
   type BoardId,
   type Post,
 } from '@/lib/social';
-import { PlanName } from '@/lib/pro';
+import { PlanName, ShowLocal } from '@/lib/pro';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
 import { useSocial } from '@/state/social';
@@ -129,6 +129,10 @@ export function SaltSocial({ footer, listEnd }: { footer?: ReactNode; listEnd?: 
   const need = (n: Next, then?: () => void) => {
     // Free plan: read everything; an account (posting, replies, likes) comes with Saltcast Local (user, 2026-12-08).
     if (!limits.socialAccount && !profile?.is_admin) {
+      if (!ShowLocal) {
+        Alert.alert('Saltcast Social', 'Posting, replying and liking aren\'t open yet. You can read every post.');
+        return;
+      }
       Alert.alert('Join Saltcast Social', `Reading Saltcast Social is free. Posting, replying and liking come with ${PlanName}.`, [
         { text: 'Not now', style: 'cancel' },
         { text: `See ${PlanName}`, onPress: () => (sheet ? upgrade() : openPaywall()) },

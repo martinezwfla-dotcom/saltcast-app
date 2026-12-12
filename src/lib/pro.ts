@@ -15,6 +15,20 @@ import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-nativ
  */
 export const RevenueCatIosKey = '';
 
+/**
+ * THE ONE SWITCH for a free-only App Store release (user, 2026-12-12).
+ * false = Saltcast Local is hidden everywhere: no locks, teasers, "Score" pill, upgrade buttons, plan row or
+ * paywall, no paid-plan wording, and the store code never starts. Everyone gets the free features only.
+ * true = Saltcast Local shows again (set this back at the subscription launch, with the RevenueCat key below).
+ */
+export const ShowLocal = false;
+
+/**
+ * The Saltcast Social tab. Posting, replying and liking come with Saltcast Local, so it follows ShowLocal for now:
+ * a free-only release has no Social tab (no one could make an account). Set true on its own to show it read-only.
+ */
+export const ShowSocial = ShowLocal;
+
 /** The paid plan's name, shown everywhere in the app (code names like "pro" stay internal). */
 export const PlanName = 'Saltcast Local';
 /** The plan's tagline, under the name on the plan page. */
@@ -32,7 +46,7 @@ export const PreviewUntilLaunch = true;
 export const ProEntitlement = 'pro';
 
 /** Subscriptions can be bought: a store key is set and this is an iPhone. */
-export const SalesOpen = Platform.OS === 'ios' && RevenueCatIosKey.length > 0;
+export const SalesOpen = ShowLocal && Platform.OS === 'ios' && RevenueCatIosKey.length > 0;
 
 /** Last known subscription state, so the background alert check knows it without the network. */
 export const ProStorageKey = 'saltcast.pro.v1';
@@ -171,11 +185,12 @@ export const ProPerks: { title: string; text: string; icon: string; ready: boole
 
 /** True when this person has Pro right now (subscribed, in a free trial, or the pre-launch preview). */
 export function proActive(entitled: boolean, testFree = false): boolean {
+  if (!ShowLocal) return false;
   return SalesOpen ? entitled : PreviewUntilLaunch && !testFree;
 }
 
 export async function loadTestFree(): Promise<boolean> {
-  if (SalesOpen) return false;
+  if (SalesOpen || !ShowLocal) return false;
   return (await AsyncStorage.getItem(TestFreeKey).catch(() => null)) === '1';
 }
 

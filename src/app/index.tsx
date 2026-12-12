@@ -44,7 +44,7 @@ import { FreeLimits, LocalLimits, PlanName } from '@/lib/pro';
 export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
   const { onStar } = useAutoAlerts();
-  const { isPro, limits, openPaywall } = usePro();
+  const { isPro, limits, openPaywall, showLocal } = usePro();
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -281,7 +281,7 @@ export default function TodayScreen() {
             </Pressable>
             )}
             {/* 2026-12-09 user: no second lock; the plan row shows only where no activity teaser does (non-surf spot on Surfing). */}
-            {isPro || !(activityId === 'surfing' && noSurf) ? null : (
+            {isPro || !showLocal || !(activityId === 'surfing' && noSurf) ? null : (
               <Pressable onPress={openPaywall} style={styles.localLink} accessibilityRole="button" accessibilityLabel={`Upgrade to ${PlanName}`}>
                 <Icon name="star.circle.fill" size={15} color={Colors.dark.maybe} />
                 <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
@@ -335,7 +335,7 @@ export default function TodayScreen() {
           {limits.score && activityId === 'surfing' ? (
             <SwellStrip forecast={forecast} from={index} hoursAhead={limits.hourlyHours} spot={spot} units={units} now={now} />
           ) : null}
-          {isPro ? null : <UnlockRow text={`See ${Math.round(LocalLimits.hourlyHours / 24)} days hour by hour with ${PlanName}`} />}
+          {isPro || !showLocal ? null : <UnlockRow text={`See ${Math.round(LocalLimits.hourlyHours / 24)} days hour by hour with ${PlanName}`} />}
           </>
           )}
 
@@ -370,7 +370,7 @@ export default function TodayScreen() {
             spot={spot}
             activityInfo={activity}
             hourlyDays={limits.hourlyDays}
-            onLocked={openPaywall}
+            onLocked={showLocal ? openPaywall : undefined}
             open={dayOpen}
             onOpen={setDayOpen}
             yesterday={limits.score ? yesterday : null}
@@ -380,7 +380,7 @@ export default function TodayScreen() {
               Outlook days are too far out to rate. They show the wind, rain and temperature trend.
             </ThemedText>
           ) : null}
-          {isPro ? null : (
+          {isPro || !showLocal ? null : (
             <LocalPitch
               lockedDays={Array.from({ length: LocalLimits.forecastDays - FreeLimits.forecastDays }, (_, k) => (days[days.length - 1]?.time ?? now) + (k + 1) * 86400000)}
               utcOffset={forecast.utcOffset}
@@ -395,7 +395,7 @@ export default function TodayScreen() {
               onClose={() => setCalOpen(false)}
               spot={spot}
               forecast={forecast}
-              days={days}
+              days={showLocal ? days : days.slice(0, limits.hourlyDays)}
               units={units}
               now={now}
               onOpenDay={(i) => (i < limits.hourlyDays ? setDayOpen(i) : openPaywall())}

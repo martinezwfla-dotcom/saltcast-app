@@ -196,7 +196,8 @@ export function Paywall() {
 
 /** A tappable "more with Saltcast Local" line under a free-limited list; opens the plan page. */
 export function UnlockRow({ text, onPress }: { text: string; onPress?: () => void }) {
-  const { openPaywall } = usePro();
+  const { openPaywall, showLocal } = usePro();
+  if (!showLocal) return null;
   return (
     <Pressable
       onPress={onPress ?? openPaywall}
@@ -213,7 +214,8 @@ export function UnlockRow({ text, onPress }: { text: string; onPress?: () => voi
 
 /** A small "Pro" tag for locked features. Tapping it opens the paywall. */
 export function ProBadge() {
-  const { openPaywall } = usePro();
+  const { openPaywall, showLocal } = usePro();
+  if (!showLocal) return null;
   return (
     <Pressable onPress={openPaywall} accessibilityRole="button" accessibilityLabel={PlanName} style={styles.badge} hitSlop={6}>
       <Icon name="star.fill" size={10} color={C.background} />

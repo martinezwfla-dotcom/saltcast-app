@@ -1,6 +1,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { Colors } from '@/constants/theme';
+import { ShowSocial } from '@/lib/pro';
 
 export default function AppTabs() {
   const colors = Colors.dark;
@@ -31,7 +32,7 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon sf="cloud.bolt.rain" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="dock-talk">
+      <NativeTabs.Trigger name="dock-talk" hidden={!ShowSocial}>
         <NativeTabs.Trigger.Label>Social</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} />
       </NativeTabs.Trigger>

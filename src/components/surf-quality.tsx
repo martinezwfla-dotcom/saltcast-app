@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui';
 import { Colors } from '@/constants/theme';
 import type { Spot } from '@/data/spots';
 import type { HourForecast, TideEvent } from '@/lib/forecast';
-import { PlanName } from '@/lib/pro';
+import { PlanName, ShowLocal } from '@/lib/pro';
 import { surfQuality } from '@/lib/verdict';
 import { surfReadFor } from '@/lib/local-insights';
 import { WindStateChip } from '@/components/local-extras';
@@ -39,6 +39,7 @@ export function SurfQualityLine({
 }) {
   const q = surfQuality(hour, spot);
   if (!q) return null;
+  if (!unlocked && !ShowLocal) return null;
   if (!unlocked)
     return (
       <Pressable onPress={onLocked} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wave quality with ${PlanName}`}>
@@ -87,7 +88,7 @@ const LocalTease: Record<string, string> = {
 
 export function LocalTeaser({ activityId, onPress }: { activityId: string; onPress: () => void }) {
   const t = LocalTease[activityId];
-  if (!t) return null;
+  if (!t || !ShowLocal) return null;
   return (
     <Pressable onPress={onPress} style={styles.row} accessibilityRole="button" accessibilityLabel={`${t.split(':')[0]} with ${PlanName}`}>
       <Icon name="lock.fill" size={14} color={C.maybe} />

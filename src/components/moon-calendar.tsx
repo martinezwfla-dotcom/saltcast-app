@@ -11,7 +11,7 @@ import type { DaySummary } from '@/lib/daily';
 import { fetchDayTides, type Forecast, type TideEvent } from '@/lib/forecast';
 import { clock, height, type Units } from '@/lib/format';
 import { moonInfo } from '@/lib/moon';
-import { PlanName } from '@/lib/pro';
+import { PlanName, ShowLocal } from '@/lib/pro';
 import { UnlockRow } from '@/components/paywall';
 
 const C = Colors.dark;
@@ -108,7 +108,7 @@ export function MoonCalendar({
             />
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
-              {freeDays ? `Free: the next ${freeDays} days. ` : ''}Tap a day for its moon, bite times and tides. Big dots are full and new moons, which bring the strongest tides.
+              {freeDays ? (ShowLocal ? `Free: the next ${freeDays} days. ` : `The next ${freeDays} days. `) : ''}Tap a day for its moon, bite times and tides. Big dots are full and new moons, which bring the strongest tides.
             </ThemedText>
           )}
           {months.map((mo) => (
@@ -136,7 +136,7 @@ export function MoonCalendar({
                     return (
                       <Pressable
                         key={c.date}
-                        disabled={past}
+                        disabled={past || (locked && !ShowLocal)}
                         onPress={() => (locked ? onLocked?.() : setPicked(c))}
                         accessibilityRole="button"
                         accessibilityLabel={`${Months[mo.m]} ${c.date}: ${m.name}, ${m.pct}% lit`}

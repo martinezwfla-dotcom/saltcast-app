@@ -6,7 +6,7 @@ import { Colors } from '@/constants/theme';
 import type { Spot } from '@/data/spots';
 import { fishRead } from '@/lib/fishing';
 import type { Forecast, Water } from '@/lib/forecast';
-import { PlanName } from '@/lib/pro';
+import { PlanName, ShowLocal } from '@/lib/pro';
 
 const C = Colors.dark;
 
@@ -80,7 +80,7 @@ export function FishingLine({
             </View>
           ))}
         </View>
-      ) : (
+      ) : !ShowLocal ? null : (
         <Pressable onPress={onLocked} style={styles.lock} accessibilityRole="button" accessibilityLabel={`What's biting and where, with ${PlanName}`}>
           <Icon name="lock.fill" size={14} color={C.maybe} />
           <ThemedText type="small" themeColor="textSecondary" style={styles.rowText}>

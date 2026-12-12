@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 
 import { requestAlertPermission } from '@/lib/alerts';
-import { FreeLimits, PlanName } from '@/lib/pro';
+import { FreeLimits, PlanName, ShowLocal } from '@/lib/pro';
 import { syncChangeAlerts } from '@/lib/push';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
@@ -40,7 +40,7 @@ export function useAutoAlerts() {
   /** Call before toggling the star: only adding a favorite turns alerts on. */
   async function onStar(id: string) {
     if (favorites.includes(id)) return;
-    if (!isPro && !alertsOptOut && favorites.length >= FreeLimits.ratingAlertSpots) {
+    if (ShowLocal && !isPro && !alertsOptOut && favorites.length >= FreeLimits.ratingAlertSpots) {
       moreAlertsNote();
     }
     if (changeAlerts || alertsOptOut) return;

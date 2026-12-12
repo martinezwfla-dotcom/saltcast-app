@@ -153,7 +153,8 @@ function PlaceSearch() {
 
 /** Saltcast Pro: opens the paywall (plans, Restore Purchases, or the free preview note). */
 function ProRow() {
-  const { isPro, salesOpen, openPaywall } = usePro();
+  const { isPro, salesOpen, openPaywall, showLocal } = usePro();
+  if (!showLocal) return null;
   return (
     <Pressable onPress={openPaywall} accessibilityRole="button">
       <Card style={[styles.row, { paddingHorizontal: Spacing.three }]}>

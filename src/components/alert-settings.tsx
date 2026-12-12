@@ -11,7 +11,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { Activities } from '@/data/activities';
 import { getSpot } from '@/data/spots';
 import { requestAlertPermission } from '@/lib/alerts';
-import { PlanName } from '@/lib/pro';
+import { PlanName, ShowLocal } from '@/lib/pro';
 import { ChangeAlertModes, syncChangeAlerts } from '@/lib/push';
 import { usePro } from '@/state/pro';
 import { useSettings } from '@/state/settings';
@@ -24,10 +24,11 @@ export function AlertSettings() {
     <View style={{ gap: Spacing.three }}>
       <LocalAlerts />
       <GoAlerts />
-      <PlannerAlerts />
+      {/* Saltcast Local alerts are hidden in a free-only release (ShowLocal in lib/pro.ts). */}
+      {ShowLocal ? <PlannerAlerts /> : null}
       <ChangeAlerts />
-      <CustomAlerts />
-      <VoiceAlerts />
+      {ShowLocal ? <CustomAlerts /> : null}
+      {ShowLocal ? <VoiceAlerts /> : null}
     </View>
   );
 }
@@ -104,7 +105,13 @@ function GoAlerts() {
                 : 'Saltcast checks the forecast every 15 minutes, day and night, and lets you know when it turns Favorable. No need to open the app. Use Focus or Do Not Disturb on your iPhone for quiet time.'}
           </ThemedText>
           {!isPro && favorites.length > 1 ? (
-            <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
+            ShowLocal ? (
+              <UnlockRow text={`Free alerts cover ${getSpot(favorites[0]).name}. Get them for all ${favorites.length} favorites with ${PlanName}.`} />
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                {`Favorable alerts cover your first favorite, ${getSpot(favorites[0]).name}, and where you are. Rain, lightning and warnings cover every favorite.`}
+              </ThemedText>
+            )
           ) : null}
         </>
       ) : null}
@@ -258,7 +265,7 @@ function ChangeAlerts() {
             : 'On the Spots tab, tap the star on a spot to add it to your favorites. Alerts are for favorites only.'}
         </ThemedText>
       ) : null}
-      {changeAlerts && !isPro ? (
+      {changeAlerts && !isPro && ShowLocal ? (
         <ThemedText type="small" themeColor="textSecondary">
           Rain, lightning and warnings are always free for every favorite.
         </ThemedText>

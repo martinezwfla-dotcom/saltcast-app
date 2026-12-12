@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { Activities, type ActivityId } from '@/data/activities';
+import { ShowLocal } from '@/lib/pro';
 import { VerdictLabel, type Verdict } from '@/lib/verdict';
 
 const C = Colors.dark;
@@ -145,6 +146,7 @@ export function ScorePill({ verdict, score }: { verdict: Verdict; score: number 
  */
 export function ScoreTag({ verdict, score, show, onLocked }: { verdict: Verdict; score?: number; show: boolean; onLocked?: () => void }) {
   if (score == null) return null;
+  if (!show && !ShowLocal) return null;
   if (show)
     return (
       <ThemedText type="smallBold" style={{ color: VerdictColor[verdict], fontVariant: ['tabular-nums'] }} accessibilityLabel={`Score ${score} out of 100`}>
@@ -160,6 +162,7 @@ export function ScoreTag({ verdict, score, show, onLocked }: { verdict: Verdict;
 
 /** Free plan: where the score would be, a small locked pill that opens the plan page. */
 export function LockedScorePill({ onPress }: { onPress: () => void }) {
+  if (!ShowLocal) return null;
   return (
     <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel="Score with Saltcast Local" style={[styles.scorePill, styles.scoreLocked]}>
       <Icon name="lock.fill" size={12} color={C.maybe} />

@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { fetchEntitled, limitsFor, loadProActive, loadTestFree, onEntitlementChange, proActive, SalesOpen, saveTestFree, type PlanLimits } from '@/lib/pro';
+import { fetchEntitled, limitsFor, loadProActive, loadTestFree, onEntitlementChange, proActive, SalesOpen, saveTestFree, ShowLocal, type PlanLimits } from '@/lib/pro';
 
 type ProContextValue = {
   /** Pro features are on for this person (subscribed, trial, or the pre-launch preview). */
   isPro: boolean;
+  /** Saltcast Local shows in this build (false = free-only release: hide every lock, teaser and upgrade). */
+  showLocal: boolean;
   /** Subscriptions can be bought in this build. */
   salesOpen: boolean;
   /** The paywall is showing. */
@@ -46,9 +48,12 @@ export function ProProvider({ children }: { children: ReactNode }) {
         setTestFreeState(on);
         saveTestFree(on);
       },
+      showLocal: ShowLocal,
       salesOpen: SalesOpen,
-      paywallOpen,
-      openPaywall: () => setPaywallOpen(true),
+      paywallOpen: ShowLocal && paywallOpen,
+      openPaywall: () => {
+        if (ShowLocal) setPaywallOpen(true);
+      },
       closePaywall: () => setPaywallOpen(false),
       setEntitled,
     }),
