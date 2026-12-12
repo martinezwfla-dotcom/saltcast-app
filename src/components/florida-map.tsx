@@ -47,6 +47,7 @@ export function FloridaMap({
   lon,
   color = '#9FD8DC',
   dot = '#3FC1C9',
+  glow = '#BFF4F2',
   fill = 0.07,
   stroke = 0.28,
   pulse = false,
@@ -57,6 +58,8 @@ export function FloridaMap({
   lon?: number;
   color?: string;
   dot?: string;
+  /** Color of the candle-glow halo around the state. */
+  glow?: string;
   fill?: number;
   stroke?: number;
   pulse?: boolean;
@@ -73,11 +76,10 @@ export function FloridaMap({
   }, []);
   useEffect(() => {
     if (!pulse || still || !focused) return;
+    // Candle glow (user, 2026-12-12): the state's halo flickers softly at uneven steps, never fully out.
+    const step = (to: number, ms: number) => Animated.timing(breathe, { toValue: to, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
     const slow = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breathe, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(breathe, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ]),
+      Animated.sequence([step(1, 700), step(0.7, 380), step(0.95, 520), step(0.45, 900), step(0.85, 450), step(0.6, 350), step(1, 800), step(0.35, 1100), step(0.75, 600)]),
     );
     const ripple = Animated.loop(
       Animated.sequence([
@@ -97,20 +99,24 @@ export function FloridaMap({
   const s = width / W;
   const height = H * s;
   const here = lat != null && lon != null ? { cx: x(lon, s), cy: y(lat, s) } : null;
+  const main = path(MAIN, s, true);
+  const keys = path(KEYS, s, false);
   return (
     <View pointerEvents="none" style={style} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View style={pulse ? { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) } : null}>
-      <Svg width={width} height={height}>
-        <Path d={path(MAIN, s, true)} fill={color} fillOpacity={fill} stroke={color} strokeOpacity={stroke} strokeWidth={1.2} strokeLinejoin="round" />
-        <Path d={path(KEYS, s, false)} fill="none" stroke={color} strokeOpacity={stroke} strokeWidth={1.6} strokeLinecap="round" />
-        {here ? (
-          <>
-            <Circle cx={here.cx} cy={here.cy} r={9} fill={dot} fillOpacity={0.18} />
-            <Circle cx={here.cx} cy={here.cy} r={4} fill={dot} stroke="#0B2530" strokeWidth={1.5} />
-          </>
-        ) : null}
-      </Svg>
+      {/* The glow: the outline drawn wide and soft three times, flickering like a candle behind the crisp state. */}
+      <Animated.View style={{ position: 'absolute', left: 0, top: 0, opacity: pulse ? breathe.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) : 0.6 }}>
+        <Svg width={width} height={height}>
+          <Path d={main} fill={glow} fillOpacity={0.1} stroke={glow} strokeOpacity={0.07} strokeWidth={18} strokeLinejoin="round" />
+          <Path d={main} fill="none" stroke={glow} strokeOpacity={0.12} strokeWidth={10} strokeLinejoin="round" />
+          <Path d={main} fill="none" stroke={glow} strokeOpacity={0.3} strokeWidth={4} strokeLinejoin="round" />
+          <Path d={keys} fill="none" stroke={glow} strokeOpacity={0.25} strokeWidth={6} strokeLinecap="round" />
+        </Svg>
       </Animated.View>
+      <Svg width={width} height={height}>
+        <Path d={main} fill={color} fillOpacity={fill} stroke={color} strokeOpacity={stroke} strokeWidth={1.2} strokeLinejoin="round" />
+        <Path d={keys} fill="none" stroke={color} strokeOpacity={stroke} strokeWidth={1.6} strokeLinecap="round" />
+        {here ? <Circle cx={here.cx} cy={here.cy} r={4.5} fill={dot} stroke="#0B2530" strokeWidth={1.5} /> : null}
+      </Svg>
       {pulse && here ? (
         <Animated.View
           style={{
@@ -122,8 +128,23 @@ export function FloridaMap({
             borderRadius: 14,
             borderWidth: 2,
             borderColor: dot,
-            opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }),
-            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.4, 2.2] }) }],
+            opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
+            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.4, 2.4] }) }],
+          }}
+        />
+      ) : null}
+      {pulse && here ? (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: here.cx - 9,
+            top: here.cy - 9,
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            backgroundColor: dot,
+            opacity: ring.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.45, 0.15, 0.45] }),
+            transform: [{ scale: ring.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.5, 1] }) }],
           }}
         />
       ) : null}
