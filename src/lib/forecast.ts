@@ -275,7 +275,7 @@ async function nearestStation(lat: number, lon: number): Promise<{ id: string; n
  */
 async function stationFor(spot: Spot): Promise<TideStation> {
   if (!spot.custom) return spot.tideStation;
-  const town = spot.inshore ?? spot;
+  const town = spot.town ?? spot.inshore ?? spot; // inland places: the place itself (water readings are the coastal town's)
   const near = await nearestStation(town.lat, town.lon);
   if (!near || near.id === spot.tideStation.id) return spot.tideStation;
   const { backup: _, ...borrowed } = spot.tideStation;

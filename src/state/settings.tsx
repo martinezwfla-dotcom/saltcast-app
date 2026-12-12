@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 import { DefaultActivityId, type ActivityId } from '@/data/activities';
 import { DefaultAlerts, SettingsStorageKey, type AlertSettings } from '@/lib/alerts';
-import { DefaultSpotId, setCustomSpots, Spots, type Spot } from '@/data/spots';
+import { DefaultSpotId, setCustomSpots, Spots, upgradeCustomSpot, type Spot } from '@/data/spots';
 import type { Water } from '@/lib/forecast';
 import type { ChangeAlertMode } from '@/lib/push';
 import type { Units } from '@/lib/format';
@@ -124,6 +124,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           const parsed = JSON.parse(raw) as Partial<Settings>;
           const saved = { ...Defaults, ...parsed };
           if (!Array.isArray(saved.customSpots)) saved.customSpots = [];
+          // Inland places saved before 2026-12-12 get their nearest coastal town for water readings.
+          saved.customSpots = saved.customSpots.map(upgradeCustomSpot);
           if (!saved.alerts || !Array.isArray(saved.alerts.activities)) saved.alerts = DefaultAlerts;
           if (!Array.isArray(saved.hidden)) saved.hidden = [];
           if (typeof saved.changeAlerts !== 'boolean') saved.changeAlerts = false;

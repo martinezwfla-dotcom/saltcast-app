@@ -32,6 +32,7 @@ import { nearestArea } from '@/data/local';
 import { useTropical } from '@/lib/tropical';
 import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
+import { ViaLine } from '@/components/via-line';
 import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
 import { FishingLine } from '@/components/fishing-line';
 import { CardFlorida, NowPanel } from '@/components/now-panel';
@@ -185,6 +186,8 @@ export default function TodayScreen() {
                 )}
               </View>
             </View>
+            {/* Inland places: which coastal town the water readings come from (user, 2026-12-12). */}
+            <ViaLine spot={spot} />
             {/* The "right now" details in one glass panel with Florida and the spot behind them, every activity (user, 2026-12-11). */}
             <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`}>
             {noSurf ? <NoSurfNote spot={spot} /> : null}

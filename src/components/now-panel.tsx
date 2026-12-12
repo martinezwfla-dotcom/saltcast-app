@@ -48,8 +48,8 @@ export function CardFlorida({ spot, width, height }: { spot: Spot; width: number
   return (
     <FloridaMap
       width={w}
-      lat={spot.lat}
-      lon={spot.lon}
+      lat={spot.town?.lat ?? spot.lat}
+      lon={spot.town?.lon ?? spot.lon}
       fill={0.16}
       stroke={0.6}
       pulse

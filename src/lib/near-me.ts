@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 
+import { FlPlaces, type Town } from '@/data/fl-places';
 import { makeCustomSpot, Spots, type Spot } from '@/data/spots';
 
 const milesBetween = (a: number, b: number, c: number, d: number) => {
@@ -12,15 +13,9 @@ export type NearMe =
   | { ok: true; spot: Spot; custom: boolean; miles: number; nearest: Spot }
   | { ok: false; reason: 'denied' | 'unavailable' };
 
-// Florida town list shared with the website: [name, lat, lon]. Loaded once, only when Near me needs a name.
-type Town = [string, number, number];
-let towns: Town[] | null = null;
+// Florida town list shared with the website: [name, lat, lon], built into the app (data/fl-places.ts).
 async function loadTowns(): Promise<Town[]> {
-  if (towns) return towns;
-  const r = await fetch('https://saltcastflorida.com/fl-places.json');
-  const j = (await r.json()) as Town[];
-  if (Array.isArray(j) && j.length) towns = j;
-  return j;
+  return FlPlaces;
 }
 
 // On the water, a beach town reads better than an inland neighborhood that is a hair closer

@@ -1,3 +1,5 @@
+import { FlCoast, FlPlaces } from '@/data/fl-places';
+
 export type Region = 'Atlantic' | 'Keys' | 'Gulf' | 'Panhandle';
 
 export const Regions: Region[] = ['Gulf', 'Keys', 'Atlantic', 'Panhandle'];
@@ -19,6 +21,10 @@ export type Spot = {
   tideStation: TideStation;
   /** True for a place the user found with search. */
   custom?: boolean;
+  /** Inland places (more than 5 mi from any shore): the nearest coastal town their water readings come from. */
+  via?: Via;
+  /** Inland places: the place itself, for air temps and the map dot (lat/lon and inshore are the coastal town's). */
+  town?: { lat: number; lon: number };
   /** NWS tropical warnings and watches in force here, attached by useTropical. */
   tropical?: { event: string; level: 'warn' | 'watch'; until: number }[];
 };
@@ -183,22 +189,130 @@ function guessCoast(lat: number, lon: number): { facing: number; region: Region 
   return { facing: 90, region: 'Atlantic' };
 }
 
-/** Florida places that match the search text, best matches first. */
-export async function searchPlaces(query: string): Promise<Place[]> {
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=20&language=en&format=json&countryCode=US`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Search is not available right now');
-  const data = (await res.json()) as { results?: Place[] };
-  return (data.results ?? []).filter((p) => p.admin1 === 'Florida').slice(0, 8);
+const Abbr: Record<string, string> = { st: 'saint', ste: 'sainte', ft: 'fort', mt: 'mount' };
+/** Lower case, accents and apostrophes (straight or curly) dropped, St/Ft/Mt spelled out. Same as the website. */
+export function normName(t: string): string {
+  return String(t || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`\u00b4']/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => Abbr[w] ?? w)
+    .join(' ');
 }
 
-/** Turns a searched place into a spot, with its forecast point a few miles offshore and the nearest tide station. */
+const milesApart = (a: number, b: number, c: number, d: number) => {
+  const t = (x: number) => (x * Math.PI) / 180;
+  const h = Math.sin(t(c - a) / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(t(d - b) / 2) ** 2;
+  return 2 * 3959 * Math.asin(Math.sqrt(h));
+};
+
+/**
+ * Florida places that match the search text, best matches first (2026-12-12, same as the website).
+ * The outside finder (Open-Meteo) only matches whole names spelled its way, so "Land", "Land o'lakes", the
+ * iPhone's curly apostrophe, "St Augustine" and "Port St. Lucie" found nothing. Our own list of ~800 Florida towns
+ * is searched first; the outside finder, with the name cleaned up, fills in anything else.
+ */
+export async function searchPlaces(query: string): Promise<Place[]> {
+  const nq = normName(query);
+  const cq = nq.replace(/ /g, '');
+  if (!cq) return [];
+  const mine: (Place & { r: number })[] = [];
+  for (const [n, la, lo] of FlPlaces) {
+    const nn = normName(n);
+    const cn = nn.replace(/ /g, '');
+    let r = -1;
+    if (cn === cq) r = 0;
+    else if (cn.startsWith(cq)) r = 1;
+    else if ((' ' + nn).includes(' ' + nq)) r = 2;
+    else if (cq.length >= 4 && cn.includes(cq)) r = 3;
+    if (r >= 0) mine.push({ r, id: Math.round(la * 1000) * 1e6 + Math.round(Math.abs(lo) * 1000), name: n, latitude: la, longitude: lo });
+  }
+  mine.sort((a, b) => a.r - b.r || a.name.length - b.name.length || a.name.localeCompare(b.name));
+  const out: Place[] = mine.slice(0, 8).map(({ r: _r, ...p }) => p);
+  if (out.length < 8) {
+    const clean = query
+      .replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'")
+      .replace(/\b(st|ste|ft|mt)\b\.?/gi, (m) => ({ st: 'Saint', ste: 'Sainte', ft: 'Fort', mt: 'Mount' } as Record<string, string>)[m.replace('.', '').toLowerCase()])
+      .trim();
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=20&language=en&format=json&countryCode=US`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Search is not available right now');
+      const data = (await res.json()) as { results?: Place[] };
+      for (const p of (data.results ?? []).filter((x) => x.admin1 === 'Florida')) {
+        if (out.length >= 8) break;
+        if (out.some((o) => normName(o.name) === normName(p.name) && milesApart(o.latitude, o.longitude, p.latitude, p.longitude) < 3)) continue;
+        out.push(p);
+      }
+    } catch (e) {
+      if (!out.length) throw e;
+    }
+  }
+  return out;
+}
+
+export type Via = { name: string; lat: number; lon: number; miles: number; dir: string };
+
+/*
+ * Inland places (2026-12-12, user, same as the website): a place more than 5 mi from any shore (Lutz, Land O' Lakes,
+ * Orlando) has no seas of its own. Its forecast point used to land on dry ground, so Nearshore had no wave data.
+ * Its water readings (seas, swell, water wind, tides, Inshore and Offshore points, surf rule) now come from the
+ * NEAREST COASTAL TOWN, named on Today ("Water conditions from Port Richey, 18 mi northwest") with a button to open
+ * it. Air temps stay the place's own. Coastal towns = FlPlaces marked 1 (beach/open-coast towns within 3 mi of the
+ * shore, each checked to get seas from the marine forecast).
+ */
+const InlandMiles = 5;
+let coastPts: [number, number][] | null = null;
+function shoreMiles(lat: number, lon: number): number {
+  if (!coastPts) {
+    coastPts = [];
+    for (let i = 0; i + 1 < FlCoast.length; i += 2) coastPts.push([(FlCoast[i] + 2400) / 100, -(FlCoast[i + 1] + 7900) / 100]);
+  }
+  let best = Infinity;
+  for (const [a, b] of coastPts) best = Math.min(best, milesApart(lat, lon, a, b));
+  return best;
+}
+const Dir8 = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+function dirTo(lat: number, lon: number, a: number, b: number) {
+  const y = a - lat;
+  const x = (b - lon) * Math.cos((lat * Math.PI) / 180);
+  return Dir8[Math.round((((Math.atan2(x, y) * 180) / Math.PI + 360) % 360) / 45) % 8];
+}
+/** The nearest coastal town for a place more than 5 mi from the shore, or undefined for a coastal place. */
+export function inlandRef(lat: number, lon: number): Via | undefined {
+  if (lat < 24 || lat > 31.2 || lon < -87.8 || lon > -79.8) return undefined;
+  if (shoreMiles(lat, lon) <= InlandMiles) return undefined;
+  let best: (typeof FlPlaces)[number] | undefined;
+  let bd = Infinity;
+  for (const t of FlPlaces) {
+    if (t[3] !== 1) continue;
+    const d = milesApart(lat, lon, t[1], t[2]);
+    if (d < bd) {
+      bd = d;
+      best = t;
+    }
+  }
+  return best ? { name: best[0], lat: best[1], lon: best[2], miles: Math.max(1, Math.round(bd)), dir: dirTo(lat, lon, best[1], best[2]) } : undefined;
+}
+
+/**
+ * Turns a searched place into a spot, with its forecast point a few miles offshore and the nearest tide station.
+ * An inland place takes all of that from its nearest coastal town (see inlandRef).
+ */
 export function makeCustomSpot(place: Place): Spot {
-  const { facing, region } = guessCoast(place.latitude, place.longitude);
+  const via = inlandRef(place.latitude, place.longitude);
+  const wLat = via ? via.lat : place.latitude;
+  const wLon = via ? via.lon : place.longitude;
+  const { facing, region } = guessCoast(wLat, wLon);
   const rad = (facing * Math.PI) / 180;
   const off = 0.08;
-  const lat = +(place.latitude + off * Math.cos(rad)).toFixed(3);
-  const lon = +(place.longitude + (off * Math.sin(rad)) / Math.cos((place.latitude * Math.PI) / 180)).toFixed(3);
+  const lat = +(wLat + off * Math.cos(rad)).toFixed(3);
+  const lon = +(wLon + (off * Math.sin(rad)) / Math.cos((wLat * Math.PI) / 180)).toFixed(3);
   let nearest = Spots[0];
   let best = Infinity;
   for (const s of Spots) {
@@ -214,9 +328,18 @@ export function makeCustomSpot(place: Place): Spot {
     region,
     lat,
     lon,
-    inshore: { lat: place.latitude, lon: place.longitude },
+    inshore: { lat: wLat, lon: wLon },
     facing,
     tideStation: nearest.tideStation,
     custom: true,
+    ...(via ? { via, town: { lat: place.latitude, lon: place.longitude } } : {}),
   };
+}
+
+/** A place saved before inland places got a coastal town (2026-12-12): rebuilt once, keeping its id. */
+export function upgradeCustomSpot(spot: Spot): Spot {
+  if (!spot.custom || spot.via || spot.town || !spot.inshore) return spot;
+  const p = spot.inshore;
+  if (!inlandRef(p.lat, p.lon)) return spot;
+  return { ...makeCustomSpot({ id: 0, name: spot.name, latitude: p.lat, longitude: p.lon }), id: spot.id };
 }
