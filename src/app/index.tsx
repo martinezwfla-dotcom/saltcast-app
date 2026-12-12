@@ -34,7 +34,7 @@ import { rateHour, VerdictLabel } from '@/lib/verdict';
 import { NoSurfNote, NoSurfPill } from '@/components/no-surf';
 import { LocalTeaser, SurfQualityLine } from '@/components/surf-quality';
 import { FishingLine } from '@/components/fishing-line';
-import { NowPanel } from '@/components/now-panel';
+import { CardFlorida, NowPanel } from '@/components/now-panel';
 import { useAutoAlerts } from '@/lib/auto-alerts';
 import { useSettings } from '@/state/settings';
 import { usePro } from '@/state/pro';
@@ -45,6 +45,7 @@ export default function TodayScreen() {
   const { activityId, spotId, units, setActivity, favorites, toggleFavorite, water: chosenWater, setWater, loaded, onboarded } = useSettings();
   const { onStar } = useAutoAlerts();
   const { isPro, limits, openPaywall, showLocal } = usePro();
+  const [cardSize, setCardSize] = useState({ w: 0, h: 0 });
   const water = waterFor(chosenWater, activityId);
   const favorite = favorites.includes(spotId);
   const activity = getActivity(activityId);
@@ -143,8 +144,10 @@ export default function TodayScreen() {
         </Card>
       ) : hour && rating ? (
         <>
-          <Card style={styles.verdictCard}>
+          <Card style={styles.verdictCard} onLayout={(e) => setCardSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
             <WeatherBackdrop hour={hour} />
+            {/* Florida glows behind the whole card, sized to fit it (user, 2026-12-12). */}
+            <CardFlorida spot={spot} width={cardSize.w} height={cardSize.h} />
             <View style={styles.verdictRow}>
               <View style={styles.townCol}>
                 <ThemedText style={styles.townName} numberOfLines={2}>
@@ -183,7 +186,7 @@ export default function TodayScreen() {
               </View>
             </View>
             {/* The "right now" details in one glass panel with Florida and the spot behind them, every activity (user, 2026-12-11). */}
-            <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`} spot={spot}>
+            <NowPanel title={`${activity.name} right now`} sub={`${spot.region} · ${WaterLabels[water].label}`}>
             {noSurf ? <NoSurfNote spot={spot} /> : null}
             {/* Surfing: how good the waves are right now (Saltcast Local; free users see a locked teaser). */}
             {activityId === 'surfing' && !noSurf ? (

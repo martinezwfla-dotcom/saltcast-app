@@ -35,6 +35,8 @@ const South = 24.45;
 const K = Math.cos((27.8 * Math.PI) / 180); // shrink longitude at Florida's latitude so the shape isn't stretched
 const W = (East - West) * K;
 const H = North - South;
+/** Height over width of the drawn state, to size the map so all of it fits a box. */
+export const FloridaAspect = H / W;
 
 const x = (lon: number, s: number) => (lon - West) * K * s;
 const y = (lat: number, s: number) => (North - lat) * s;
